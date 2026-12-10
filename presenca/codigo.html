@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Código do servidor</title>
+<style>body{margin:0;background:#101012;color:#f3f1ec;font:16px/1.5 system-ui,sans-serif}.w{max-width:640px;margin:0 auto;padding:20px 16px}
+button{width:100%;min-height:56px;font:inherit;font-weight:700;font-size:18px;border:0;border-radius:14px;background:#d62b2b;color:#fff;margin:12px 0}
+textarea{width:100%;height:50vh;box-sizing:border-box;background:#0c0c0e;color:#cfcfcf;border:1px solid #2c2c31;border-radius:12px;padding:10px;font:12px/1.4 monospace}
+p{color:#a19f99}.ok{color:#2fb36d;font-weight:700;min-height:24px}</style></head><body><div class="w">
+<h1 style="margin:0 0 6px">Código do servidor (Code.gs)</h1>
+<p>Toque no botão para copiar o código inteiro. Depois cole no editor do Apps Script, no lugar do código antigo.</p>
+<button id="b">Copiar código</button><div class="ok" id="m"></div>
+<textarea id="t" readonly>/**
+ * PRESENÇA POR QR CODE + GPS + RANKING + XP — servidor (Google Apps Script)
+ * ------------------------------------------------------------------------
+ * Primeira instalação:
+ * 1) Crie uma Planilha Google  →  Extensões  →  Apps Script
+ * 2) Apague o que estiver lá e cole este arquivo inteiro
+ * 3) Selecione a função &quot;configurar&quot; e clique em Executar (autorize)
+ * 4) Implantar → Nova implantação → App da Web
+ *      Executar como: Eu   |   Quem pode acessar: Qualquer pessoa
+ * 5) Copie a URL que termina em /exec e cole no index.html (API_URL)
+ *
+ * Já tinha instalado a versão anterior?
+ *   Cole este arquivo por cima, rode &quot;configurar&quot; de novo (não apaga nada) e faça
+ *   Implantar → Gerenciar implantações → lápis → Versão: Nova versão → Implantar.
+ */
+
+const TZ = &#x27;America/Sao_Paulo&#x27;;
+const JANELA_SEG = 20;      // o QR Code muda a cada 20 segundos
+const JANELAS_ACEITAS = 3;  // um código lido vale por até ~60 s (tempo do GPS responder)
+const MESES = [&#x27;janeiro&#x27;, &#x27;fevereiro&#x27;, &#x27;março&#x27;, &#x27;abril&#x27;, &#x27;maio&#x27;, &#x27;junho&#x27;, &#x27;julho&#x27;,
+               &#x27;agosto&#x27;, &#x27;setembro&#x27;, &#x27;outubro&#x27;, &#x27;novembro&#x27;, &#x27;dezembro&#x27;];
+
+const CONFIG_PADRAO = [
+  [&#x27;SENHA_PROFESSOR&#x27;, &#x27;troque-esta-senha&#x27;, &#x27;Senha da tela do professor. TROQUE!&#x27;],
+  [&#x27;LAT&#x27;, &#x27;&#x27;, &#x27;Latitude da academia (preenchida pelo botão na tela do professor)&#x27;],
+  [&#x27;LNG&#x27;, &#x27;&#x27;, &#x27;Longitude da academia (preenchida pelo botão na tela do professor)&#x27;],
+  [&#x27;RAIO_M&#x27;, &#x27;80&#x27;, &#x27;Distância máxima, em metros, entre o aluno e a academia&#x27;],
+  [&#x27;PRECISAO_MAX_M&#x27;, &#x27;150&#x27;, &#x27;Recusa se o GPS do aluno estiver mais impreciso que isso (metros)&#x27;],
+  [&#x27;DIAS_SEMANA&#x27;, &#x27;&#x27;, &#x27;Dias com aula: 1=seg ... 7=dom. Ex.: 1,2,3,4. Vazio = todos&#x27;],
+  [&#x27;HORA_INICIO&#x27;, &#x27;&#x27;, &#x27;Ex.: 19:40. Vazio = sem limite&#x27;],
+  [&#x27;HORA_FIM&#x27;, &#x27;&#x27;, &#x27;Ex.: 21:15. Vazio = sem limite&#x27;],
+  [&#x27;XP_POR_TREINO&#x27;, &#x27;10&#x27;, &#x27;Quanto de XP cada treino vale na barra do aluno&#x27;]
+];
+
+/* ===================== Configuração inicial ===================== */
+
+function configurar() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  const alunos = aba_(ss, &#x27;Alunos&#x27;, [&#x27;Nome&#x27;, &#x27;Código (PIN)&#x27;, &#x27;Aparelho (não mexa — apague só se o aluno trocar de celular)&#x27;,
+    &#x27;Faixa&#x27;, &#x27;Grau&#x27;, &#x27;Data da última graduação (dd/mm/aaaa)&#x27;, &#x27;Treinos extras (de antes do sistema)&#x27;,
+    &#x27;Data de nascimento (dd/mm/aaaa)&#x27;, &#x27;Sexo (M/F)&#x27;, &#x27;Peso com kimono (kg)&#x27;]);
+  alunos.getRange(&#x27;B:C&#x27;).setNumberFormat(&#x27;@&#x27;);
+  alunos.getRange(&#x27;F:F&#x27;).setNumberFormat(&#x27;@&#x27;);
+  alunos.getRange(&#x27;H:I&#x27;).setNumberFormat(&#x27;@&#x27;);
+  if (alunos.getLastRow() &lt; 2) {
+    alunos.getRange(2, 1, 2, 10).setValues([
+      [&#x27;Aluno Exemplo 1&#x27;, &#x27;1111&#x27;, &#x27;&#x27;, &#x27;Branca&#x27;, 0, &#x27;&#x27;, &#x27;&#x27;, &#x27;22/05/1998&#x27;, &#x27;M&#x27;, 79.5],
+      [&#x27;Aluno Exemplo 2&#x27;, &#x27;2222&#x27;, &#x27;&#x27;, &#x27;Azul&#x27;, 2, &#x27;&#x27;, &#x27;&#x27;, &#x27;10/02/1987&#x27;, &#x27;F&#x27;, 61]
+    ]);
+  }
+
+  const grad = aba_(ss, &#x27;Graduacoes&#x27;, [&#x27;Faixa&#x27;, &#x27;Grau&#x27;, &#x27;Treinos desde a graduação anterior&#x27;,
+    &#x27;Meses mínimos desde a graduação anterior (opcional)&#x27;]);
+  if (grad.getLastRow() &lt; 2) aplicarGraduometro();
+
+  const pres = aba_(ss, &#x27;Presencas&#x27;, [&#x27;Data&#x27;, &#x27;Hora&#x27;, &#x27;Nome&#x27;, &#x27;Código&#x27;, &#x27;Distância (m)&#x27;, &#x27;Precisão GPS (m)&#x27;, &#x27;Aparelho&#x27;]);
+  pres.getRange(&#x27;A:D&#x27;).setNumberFormat(&#x27;@&#x27;);
+  pres.getRange(&#x27;G:G&#x27;).setNumberFormat(&#x27;@&#x27;);
+
+  const tent = aba_(ss, &#x27;Tentativas recusadas&#x27;, [&#x27;Data/hora&#x27;, &#x27;Código&#x27;, &#x27;Motivo&#x27;, &#x27;Distância (m)&#x27;, &#x27;Precisão GPS (m)&#x27;, &#x27;Aparelho&#x27;]);
+  tent.getRange(&#x27;A:B&#x27;).setNumberFormat(&#x27;@&#x27;);
+  tent.getRange(&#x27;F:F&#x27;).setNumberFormat(&#x27;@&#x27;);
+
+  const fotos = aba_(ss, &#x27;Fotos&#x27;, [&#x27;Código (PIN)&#x27;, &#x27;Foto 3x4 (não mexa — apague a linha para remover a foto)&#x27;, &#x27;Atualizada em&#x27;]);
+  fotos.getRange(&#x27;A:A&#x27;).setNumberFormat(&#x27;@&#x27;);
+  fotos.getRange(&#x27;C:C&#x27;).setNumberFormat(&#x27;@&#x27;);
+
+  const ped = aba_(ss, &#x27;Pedidos&#x27;, [&#x27;ID&#x27;, &#x27;Data/hora&#x27;, &#x27;Código&#x27;, &#x27;Nome&#x27;, &#x27;Distância (m)&#x27;, &#x27;Aparelho&#x27;, &#x27;Situação&#x27;, &#x27;Resolvido em&#x27;]);
+  ped.getRange(&#x27;A:C&#x27;).setNumberFormat(&#x27;@&#x27;);
+  ped.getRange(&#x27;F:H&#x27;).setNumberFormat(&#x27;@&#x27;);
+
+  const hist = aba_(ss, &#x27;Historico de graduacoes&#x27;, [&#x27;Data&#x27;, &#x27;Nome&#x27;, &#x27;Código&#x27;, &#x27;De&#x27;, &#x27;Para&#x27;]);
+  hist.getRange(&#x27;A:C&#x27;).setNumberFormat(&#x27;@&#x27;);
+
+  const cfg = aba_(ss, &#x27;Config&#x27;, [&#x27;Chave&#x27;, &#x27;Valor&#x27;, &#x27;Explicação&#x27;]);
+  cfg.getRange(&#x27;B:B&#x27;).setNumberFormat(&#x27;@&#x27;);
+  const chaves = cfg.getDataRange().getValues().map(function (l) { return String(l[0]).trim(); });
+  CONFIG_PADRAO.forEach(function (l) { if (chaves.indexOf(l[0]) &lt; 0) cfg.appendRow(l); });
+
+  const props = PropertiesService.getScriptProperties();
+  if (!props.getProperty(&#x27;SEGREDO&#x27;)) props.setProperty(&#x27;SEGREDO&#x27;, Utilities.getUuid() + Utilities.getUuid());
+  Logger.log(&#x27;Pronto! Troque a senha na aba Config, cadastre os alunos e ajuste a aba Graduacoes.&#x27;);
+}
+
+/**
+ * GRADUÔMETRO — tempos mínimos da IBJJF (adulto) adaptados para 2 a 3 treinos por semana.
+ * Regra: cada mês de tempo mínimo = 8 treinos (quem treina 2x/semana gradua no tempo mínimo).
+ * Faixa branca (IBJJF não exige tempo): 10 meses mínimos e 96 treinos → gradua entre 10 e 12 meses.
+ *   Branca → Azul: 10 meses / 96 treinos     Azul → Roxa: 24 meses / 192 treinos
+ *   Roxa → Marrom: 18 meses / 144 treinos    Marrom → Preta: 12 meses / 96 treinos
+ * Cada linha = [faixa, grau, treinos desde a graduação anterior, meses mínimos desde a graduação anterior]
+ */
+const GRADUOMETRO = [
+  [&#x27;Branca&#x27;, 0, &#x27;&#x27;, &#x27;&#x27;],
+  [&#x27;Branca&#x27;, 1, 19, 2], [&#x27;Branca&#x27;, 2, 19, 2], [&#x27;Branca&#x27;, 3, 19, 2], [&#x27;Branca&#x27;, 4, 19, 2],
+  [&#x27;Azul&#x27;, 0, 20, 2],
+  [&#x27;Azul&#x27;, 1, 40, 5], [&#x27;Azul&#x27;, 2, 40, 5], [&#x27;Azul&#x27;, 3, 40, 5], [&#x27;Azul&#x27;, 4, 40, 5],
+  [&#x27;Roxa&#x27;, 0, 32, 4],
+  [&#x27;Roxa&#x27;, 1, 32, 4], [&#x27;Roxa&#x27;, 2, 32, 4], [&#x27;Roxa&#x27;, 3, 32, 4], [&#x27;Roxa&#x27;, 4, 24, 3],
+  [&#x27;Marrom&#x27;, 0, 24, 3],
+  [&#x27;Marrom&#x27;, 1, 24, 3], [&#x27;Marrom&#x27;, 2, 24, 3], [&#x27;Marrom&#x27;, 3, 16, 2], [&#x27;Marrom&#x27;, 4, 16, 2],
+  [&#x27;Preta&#x27;, 0, 16, 2]
+];
+
+// Rode esta função para (re)escrever a aba Graduacoes com a tabela do graduômetro.
+function aplicarGraduometro() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = aba_(ss, &#x27;Graduacoes&#x27;, [&#x27;Faixa&#x27;, &#x27;Grau&#x27;, &#x27;Treinos desde a graduação anterior&#x27;,
+    &#x27;Meses mínimos desde a graduação anterior (opcional)&#x27;]);
+  const ultima = sh.getLastRow();
+  if (ultima &gt; 1) sh.getRange(2, 1, ultima - 1, 4).clearContent();
+  sh.getRange(2, 1, GRADUOMETRO.length, 4).setValues(GRADUOMETRO);
+  sh.getRange(&#x27;F1&#x27;).setValue(&#x27;Graduômetro: tempos mínimos da IBJJF adaptados para 2 a 3 treinos por semana (1 mês = 8 treinos). A ordem das linhas é a ordem das graduações.&#x27;);
+}
+
+function aba_(ss, nome, cabecalho) {
+  const sh = ss.getSheetByName(nome) || ss.insertSheet(nome);
+  sh.getRange(1, 1, 1, cabecalho.length).setValues([cabecalho]).setFontWeight(&#x27;bold&#x27;);
+  sh.setFrozenRows(1);
+  return sh;
+}
+
+/* ===================== API ===================== */
+
+function doGet(e) {
+  const p = (e &amp;&amp; e.parameter) || {};
+  let out;
+  try {
+    switch (p.acao) {
+      case &#x27;presenca&#x27;:  out = acaoPresenca_(p); break;
+      case &#x27;progresso&#x27;: out = acaoProgresso_(p); break;
+      case &#x27;token&#x27;:     out = acaoToken_(p); break;
+      case &#x27;lista&#x27;:     out = acaoLista_(p); break;
+      case &#x27;local&#x27;:     out = acaoLocal_(p); break;
+      case &#x27;graduar&#x27;:   out = acaoGraduar_(p); break;
+      case &#x27;fichaProf&#x27;: out = acaoFichaProf_(p); break;
+      case &#x27;presencaManual&#x27;: out = acaoPresencaManual_(p); break;
+      case &#x27;pedir&#x27;:          out = acaoPedir_(p); break;
+      case &#x27;statusPedido&#x27;:   out = acaoStatusPedido_(p); break;
+      case &#x27;resolverPedido&#x27;: out = acaoResolverPedido_(p); break;
+      case &#x27;ping&#x27;:      out = { ok: true }; break;
+      default:          out = { ok: false, erro: &#x27;Ação inválida.&#x27; };
+    }
+  } catch (err) {
+    out = { ok: false, erro: (err &amp;&amp; err.message) ? err.message : String(err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+// Envio de foto (a imagem é grande demais para ir pela URL, então vem por POST)
+function doPost(e) {
+  let out;
+  try {
+    const p = JSON.parse((e &amp;&amp; e.postData &amp;&amp; e.postData.contents) || &#x27;{}&#x27;);
+    if (p.acao === &#x27;foto&#x27;) out = acaoFoto_(p);
+    else out = { ok: false, erro: &#x27;Ação inválida.&#x27; };
+  } catch (err) {
+    out = { ok: false, erro: (err &amp;&amp; err.message) ? err.message : String(err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function acaoFoto_(p) {
+  const pin = String(p.pin || &#x27;&#x27;).trim();
+  const foto = String(p.foto || &#x27;&#x27;);
+  if (!/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(foto)) throw new Error(&#x27;Formato de foto inválido.&#x27;);
+  if (foto.length &gt; 48000) throw new Error(&#x27;Foto grande demais.&#x27;);
+  const ctx = carregar_();
+  const a = acharAluno_(ctx, pin);
+  if (!a) throw new Error(&#x27;Código de aluno não encontrado.&#x27;);
+  const professor = !!p.senha &amp;&amp; String(p.senha) === String(ctx.cfg.SENHA_PROFESSOR || &#x27;&#x27;);
+  if (!professor) {
+    const ap = String(p.aparelho || &#x27;&#x27;).trim();
+    if (!a.aparelho) throw new Error(&#x27;Registre uma presença primeiro para poder enviar sua foto.&#x27;);
+    if (a.aparelho !== ap) throw new Error(&#x27;Este código está ligado a outro celular.&#x27;);
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const sh = planilha_(&#x27;Fotos&#x27;);
+    const dados = sh.getDataRange().getValues();
+    let linha = -1;
+    for (let i = 1; i &lt; dados.length; i++) if (String(dados[i][0]).trim() === pin) { linha = i + 1; break; }
+    const valores = [[pin, foto, agora_(&#x27;dd/MM/yyyy HH:mm&#x27;)]];
+    if (linha &gt; 0) sh.getRange(linha, 1, 1, 3).setValues(valores);
+    else sh.appendRow(valores[0]);
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true };
+}
+
+function fotoDe_(pin) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(&#x27;Fotos&#x27;);
+  if (!sh) return &#x27;&#x27;;
+  const dados = sh.getDataRange().getValues();
+  for (let i = 1; i &lt; dados.length; i++) if (String(dados[i][0]).trim() === pin) return String(dados[i][1] || &#x27;&#x27;);
+  return &#x27;&#x27;;
+}
+
+/* ---------- Aluno registra presença ---------- */
+
+function acaoPresenca_(p) {
+  const r = registrarPresenca_(p);
+  if (r.ok) {
+    const ctx = carregar_();
+    const a = acharAluno_(ctx, r.pin);
+    if (a) Object.assign(r, painelAluno_(ctx, a));
+  }
+  delete r.pin;
+  return r;
+}
+
+function registrarPresenca_(p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const cfg = lerConfig_();
+    const pin = String(p.pin || &#x27;&#x27;).trim();
+    const ap = String(p.aparelho || &#x27;&#x27;).trim();
+    const lat = Number(p.lat), lng = Number(p.lng), prec = Math.round(Number(p.prec));
+    let dist = &#x27;&#x27;;
+
+    const recusa = function (motivo) {
+      planilha_(&#x27;Tentativas recusadas&#x27;).appendRow([agora_(&#x27;yyyy-MM-dd HH:mm:ss&#x27;), pin, motivo, dist, isFinite(prec) ? prec : &#x27;&#x27;, ap]);
+      return { ok: false, erro: motivo };
+    };
+
+    if (!pin) return { ok: false, erro: &#x27;Digite o seu código.&#x27; };
+    if (ap.length &lt; 10) return recusa(&#x27;Celular não identificado. Abra o link no navegador normal (Chrome/Safari).&#x27;);
+    if (!tokenValido_(String(p.t || &#x27;&#x27;))) return recusa(&#x27;QR Code vencido. Leia o código na tela de novo.&#x27;);
+    if (!dentroDoHorario_(cfg)) return recusa(&#x27;Fora do horário da aula.&#x27;);
+    if (!cfg.LAT || !cfg.LNG) return { ok: false, erro: &#x27;O professor ainda não definiu o local da aula.&#x27; };
+    if (!isFinite(lat) || !isFinite(lng) || !isFinite(prec)) return recusa(&#x27;Localização não recebida.&#x27;);
+
+    dist = Math.round(distanciaM_(lat, lng, Number(cfg.LAT), Number(cfg.LNG)));
+    if (prec &gt; Number(cfg.PRECISAO_MAX_M || 150)) {
+      return recusa(&#x27;GPS impreciso (±&#x27; + prec + &#x27; m). Ative a &quot;localização precisa&quot;, chegue perto de uma janela e tente de novo.&#x27;);
+    }
+    if (dist &gt; Number(cfg.RAIO_M || 80)) return recusa(&#x27;Você está a &#x27; + dist + &#x27; m do local da aula.&#x27;);
+
+    // Aluno e celular
+    const shA = planilha_(&#x27;Alunos&#x27;);
+    const dados = shA.getDataRange().getValues();
+    let linha = -1;
+    for (let i = 1; i &lt; dados.length; i++) {
+      if (String(dados[i][1]).trim() === pin) { linha = i; break; }
+    }
+    if (linha &lt; 0) return recusa(&#x27;Código de aluno não encontrado.&#x27;);
+    const nome = String(dados[linha][0]);
+    const apSalvo = String(dados[linha][2] || &#x27;&#x27;).trim();
+
+    if (apSalvo &amp;&amp; apSalvo !== ap) {
+      return recusa(&#x27;Seu código está ligado a outro celular. Fale com o professor.&#x27;);
+    }
+    for (let i = 1; i &lt; dados.length; i++) {
+      if (i !== linha &amp;&amp; String(dados[i][2] || &#x27;&#x27;).trim() === ap) {
+        return recusa(&#x27;Este celular já pertence a outro aluno (&#x27; + String(dados[i][0]) + &#x27;).&#x27;);
+      }
+    }
+    if (!apSalvo) shA.getRange(linha + 1, 3).setValue(ap);
+
+    // Já registrou hoje?
+    const hoje = agora_(&#x27;yyyy-MM-dd&#x27;);
+    const shP = planilha_(&#x27;Presencas&#x27;);
+    const pres = shP.getDataRange().getValues();
+    for (let i = 1; i &lt; pres.length; i++) {
+      if (fmtData_(pres[i][0]) === hoje &amp;&amp; String(pres[i][3]).trim() === pin) {
+        return { ok: true, nome: nome, hora: fmtHora_(pres[i][1]), repetido: true, pin: pin };
+      }
+    }
+
+    const hora = agora_(&#x27;HH:mm&#x27;);
+    shP.appendRow([hoje, hora, nome, pin, dist, prec, ap]);
+    return { ok: true, nome: nome, hora: hora, pin: pin };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------- Aluno vê o próprio progresso ---------- */
+
+function acaoProgresso_(p) {
+  const pin = String(p.pin || &#x27;&#x27;).trim();
+  if (!pin) return { ok: false, erro: &#x27;Digite o seu código.&#x27; };
+  const ctx = carregar_();
+  const a = acharAluno_(ctx, pin);
+  if (!a) return { ok: false, erro: &#x27;Código de aluno não encontrado.&#x27; };
+  if (a.aparelho &amp;&amp; a.aparelho !== String(p.aparelho || &#x27;&#x27;).trim()) {
+    return { ok: false, erro: &#x27;Este código está ligado a outro celular. Fale com o professor.&#x27; };
+  }
+  return Object.assign({ ok: true }, painelAluno_(ctx, a));
+}
+
+/* ---------- Professor ---------- */
+
+function exigeSenha_(p) {
+  const senha = String(lerConfig_().SENHA_PROFESSOR || &#x27;&#x27;);
+  if (!senha || String(p.senha || &#x27;&#x27;) !== senha) throw new Error(&#x27;Senha do professor incorreta.&#x27;);
+}
+
+function acaoToken_(p) {
+  exigeSenha_(p);
+  const agoraSeg = Date.now() / 1000;
+  const j = Math.floor(agoraSeg / JANELA_SEG);
+  return { ok: true, token: tokenPara_(j), restante: Math.max(1, Math.ceil((j + 1) * JANELA_SEG - agoraSeg)), janela: JANELA_SEG };
+}
+
+function acaoLista_(p) {
+  exigeSenha_(p);
+  const ctx = carregar_();
+  const hoje = ctx.hoje, mes = hoje.slice(0, 7);
+  const lista = ctx.pres.filter(function (x) { return x.data === hoje; })
+    .map(function (x) { return { nome: x.nome, hora: x.hora, dist: x.dist }; });
+  const tent = planilha_(&#x27;Tentativas recusadas&#x27;).getDataRange().getValues();
+  let recusadas = 0;
+  for (let i = 1; i &lt; tent.length; i++) if (String(tent[i][0]).slice(0, 10) === hoje) recusadas++;
+  const alunos = ctx.alunos.map(function (a) { return { pin: a.pin, nome: a.nome, desde: a.desde, p: progresso_(ctx, a), ficha: ficha_(ctx, a) }; })
+    .sort(function (x, y) {
+      return (Number(y.p.apto) - Number(x.p.apto)) || (y.p.pct - x.p.pct) || x.nome.localeCompare(y.nome);
+    });
+  return {
+    ok: true, hoje: hoje, lista: lista, recusadas: recusadas, totalAlunos: ctx.alunos.length,
+    localDefinido: !!ctx.cfg.LAT &amp;&amp; !!ctx.cfg.LNG, raio: Number(ctx.cfg.RAIO_M || 80),
+    mesNome: MESES[Number(mes.slice(5, 7)) - 1],
+    rankingMes: publico_(ranking_(ctx, mes)), rankingGeral: publico_(ranking_(ctx, &#x27;&#x27;)),
+    alunos: alunos,
+    pedidos: pedidosPendentes_(hoje)
+  };
+}
+
+function acaoLocal_(p) {
+  exigeSenha_(p);
+  const lat = Number(p.lat), lng = Number(p.lng), prec = Math.round(Number(p.prec));
+  if (!isFinite(lat) || !isFinite(lng)) throw new Error(&#x27;Localização inválida.&#x27;);
+  const sh = planilha_(&#x27;Config&#x27;);
+  const dados = sh.getDataRange().getValues();
+  for (let i = 1; i &lt; dados.length; i++) {
+    if (dados[i][0] === &#x27;LAT&#x27;) sh.getRange(i + 1, 2).setValue(String(lat));
+    if (dados[i][0] === &#x27;LNG&#x27;) sh.getRange(i + 1, 2).setValue(String(lng));
+  }
+  return { ok: true, prec: prec };
+}
+
+// Presença marcada pelo próprio professor (aluno sem celular, câmera ou GPS)
+function acaoPresencaManual_(p) {
+  exigeSenha_(p);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const ctx = carregar_();
+    const a = acharAluno_(ctx, String(p.pin || &#x27;&#x27;).trim());
+    if (!a) throw new Error(&#x27;Aluno não encontrado.&#x27;);
+    const hoje = agora_(&#x27;yyyy-MM-dd&#x27;);
+    const ja = ctx.pres.find(function (x) { return x.pin === a.pin &amp;&amp; x.data === hoje; });
+    if (ja) return { ok: true, nome: a.nome, hora: ja.hora, repetido: true };
+    const hora = agora_(&#x27;HH:mm&#x27;);
+    planilha_(&#x27;Presencas&#x27;).appendRow([hoje, hora, a.nome, a.pin, &#x27;professor&#x27;, &#x27;&#x27;, &#x27;marcada pelo professor&#x27;]);
+    return { ok: true, nome: a.nome, hora: hora };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------- Pedido de presença sem QR Code (o professor confirma) ---------- */
+
+function acaoPedir_(p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const cfg = lerConfig_();
+    const ctx = carregar_();
+    const pin = String(p.pin || &#x27;&#x27;).trim(), ap = String(p.aparelho || &#x27;&#x27;).trim();
+    if (!pin) return { ok: false, erro: &#x27;Digite o seu código.&#x27; };
+    const a = acharAluno_(ctx, pin);
+    if (!a) return { ok: false, erro: &#x27;Código de aluno não encontrado.&#x27; };
+    if (a.aparelho &amp;&amp; a.aparelho !== ap) return { ok: false, erro: &#x27;Seu código está ligado a outro celular. Fale com o professor.&#x27; };
+    if (!dentroDoHorario_(cfg)) return { ok: false, erro: &#x27;Fora do horário da aula.&#x27; };
+    const hoje = ctx.hoje;
+    const ja = ctx.pres.find(function (x) { return x.pin === pin &amp;&amp; x.data === hoje; });
+    if (ja) return { ok: true, status: &#x27;confirmado&#x27;, repetido: true, hora: ja.hora, nome: a.nome };
+    const sh = planilha_(&#x27;Pedidos&#x27;);
+    const dados = sh.getDataRange().getValues();
+    for (let i = dados.length - 1; i &gt;= 1; i--) {
+      if (String(dados[i][2]) === pin &amp;&amp; String(dados[i][1]).slice(0, 10) === hoje &amp;&amp; dados[i][6] === &#x27;pendente&#x27;) {
+        return { ok: true, id: String(dados[i][0]), status: &#x27;pendente&#x27;, nome: a.nome };
+      }
+    }
+    let dist = &#x27;&#x27;;
+    const lat = Number(p.lat), lng = Number(p.lng);
+    if (p.lat !== undefined &amp;&amp; p.lat !== &#x27;&#x27; &amp;&amp; isFinite(lat) &amp;&amp; isFinite(lng) &amp;&amp; cfg.LAT &amp;&amp; cfg.LNG) {
+      dist = Math.round(distanciaM_(lat, lng, Number(cfg.LAT), Number(cfg.LNG)));
+    }
+    const id = Utilities.getUuid().slice(0, 8);
+    sh.appendRow([id, agora_(&#x27;yyyy-MM-dd HH:mm&#x27;), pin, a.nome, dist, ap, &#x27;pendente&#x27;, &#x27;&#x27;]);
+    return { ok: true, id: id, status: &#x27;pendente&#x27;, nome: a.nome };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function pedidoPorId_(id) {
+  const sh = planilha_(&#x27;Pedidos&#x27;);
+  const dados = sh.getDataRange().getValues();
+  for (let i = 1; i &lt; dados.length; i++) if (String(dados[i][0]) === id) return { sh: sh, linha: i + 1, d: dados[i] };
+  return null;
+}
+
+function acaoStatusPedido_(p) {
+  const r = pedidoPorId_(String(p.id || &#x27;&#x27;));
+  if (!r || String(r.d[2]) !== String(p.pin || &#x27;&#x27;).trim()) return { ok: false, erro: &#x27;Pedido não encontrado.&#x27; };
+  const status = String(r.d[6]);
+  const out = { ok: true, status: status, nome: String(r.d[3]) };
+  if (status === &#x27;confirmado&#x27;) {
+    const ctx = carregar_();
+    const a = acharAluno_(ctx, String(r.d[2]));
+    const pr = ctx.pres.find(function (x) { return a &amp;&amp; x.pin === a.pin &amp;&amp; x.data === ctx.hoje; });
+    out.hora = pr ? pr.hora : &#x27;&#x27;;
+    if (a) Object.assign(out, painelAluno_(ctx, a));
+  }
+  return out;
+}
+
+function acaoResolverPedido_(p) {
+  exigeSenha_(p);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const r = pedidoPorId_(String(p.id || &#x27;&#x27;));
+    if (!r) throw new Error(&#x27;Pedido não encontrado.&#x27;);
+    if (r.d[6] !== &#x27;pendente&#x27;) return { ok: true, status: String(r.d[6]), nome: String(r.d[3]) };
+    const aceitar = String(p.aceitar) === &#x27;1&#x27;;
+    if (aceitar) {
+      const ctx = carregar_();
+      const a = acharAluno_(ctx, String(r.d[2]));
+      if (!a) throw new Error(&#x27;Aluno não encontrado.&#x27;);
+      const ja = ctx.pres.find(function (x) { return x.pin === a.pin &amp;&amp; x.data === ctx.hoje; });
+      if (!ja) planilha_(&#x27;Presencas&#x27;).appendRow([ctx.hoje, agora_(&#x27;HH:mm&#x27;), a.nome, a.pin, r.d[4] === &#x27;&#x27; ? &#x27;professor&#x27; : r.d[4], &#x27;&#x27;, &#x27;confirmada pelo professor&#x27;]);
+      const ap = String(r.d[5] || &#x27;&#x27;).trim();
+      if (!a.aparelho &amp;&amp; ap.length &gt;= 10) {
+        const usado = ctx.alunos.some(function (x) { return x.pin !== a.pin &amp;&amp; x.aparelho === ap; });
+        if (!usado) planilha_(&#x27;Alunos&#x27;).getRange(a.linha, 3).setValue(ap);
+      }
+    }
+    r.sh.getRange(r.linha, 7, 1, 2).setValues([[aceitar ? &#x27;confirmado&#x27; : &#x27;recusado&#x27;, agora_(&#x27;dd/MM/yyyy HH:mm&#x27;)]]);
+    return { ok: true, status: aceitar ? &#x27;confirmado&#x27; : &#x27;recusado&#x27;, nome: String(r.d[3]) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function pedidosPendentes_(hoje) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(&#x27;Pedidos&#x27;);
+  if (!sh) return [];
+  const dados = sh.getDataRange().getValues(), out = [];
+  for (let i = 1; i &lt; dados.length; i++) {
+    if (dados[i][6] === &#x27;pendente&#x27; &amp;&amp; String(dados[i][1]).slice(0, 10) === hoje) {
+      out.push({ id: String(dados[i][0]), nome: String(dados[i][3]), hora: String(dados[i][1]).slice(11, 16), dist: dados[i][4] });
+    }
+  }
+  return out;
+}
+
+// Ficha completa de um aluno para o professor (com foto e graduômetro)
+function acaoFichaProf_(p) {
+  exigeSenha_(p);
+  const ctx = carregar_();
+  const a = acharAluno_(ctx, String(p.pin || &#x27;&#x27;).trim());
+  if (!a) throw new Error(&#x27;Aluno não encontrado.&#x27;);
+  return Object.assign({ ok: true, pin: a.pin, desde: a.desde }, painelAluno_(ctx, a));
+}
+
+function acaoGraduar_(p) {
+  exigeSenha_(p);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const ctx = carregar_();
+    const a = acharAluno_(ctx, String(p.pin || &#x27;&#x27;).trim());
+    if (!a) throw new Error(&#x27;Aluno não encontrado.&#x27;);
+    const idx = indiceGrad_(ctx.grads, a);
+    if (idx &lt; 0) throw new Error(&#x27;A graduação atual de &#x27; + a.nome + &#x27; não está na aba Graduacoes.&#x27;);
+    const atual = ctx.grads[idx], prox = ctx.grads[idx + 1];
+    if (!prox) throw new Error(a.nome + &#x27; já está na última graduação da tabela.&#x27;);
+    // Nova faixa/grau, data de hoje e zera os treinos extras: a barra recomeça.
+    planilha_(&#x27;Alunos&#x27;).getRange(a.linha, 4, 1, 4).setValues([[prox.faixa, prox.grau, agora_(&#x27;dd/MM/yyyy&#x27;), &#x27;&#x27;]]);
+    planilha_(&#x27;Historico de graduacoes&#x27;).appendRow([agora_(&#x27;yyyy-MM-dd&#x27;), a.nome, a.pin,
+      nomeGrad_(atual.faixa, atual.grau), nomeGrad_(prox.faixa, prox.grau)]);
+    return { ok: true, nome: a.nome, nova: nomeGrad_(prox.faixa, prox.grau) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ===================== Gamificação: XP, graduação e ranking ===================== */
+
+function carregar_() {
+  const cfg = lerConfig_();
+
+  const g = planilha_(&#x27;Graduacoes&#x27;).getDataRange().getValues();
+  const grads = [];
+  for (let i = 1; i &lt; g.length; i++) {
+    const faixa = String(g[i][0] || &#x27;&#x27;).trim();
+    if (faixa) grads.push({ faixa: faixa, grau: int_(g[i][1]), treinos: intOuNulo_(g[i][2]), meses: intOuNulo_(g[i][3]) });
+  }
+
+  const al = planilha_(&#x27;Alunos&#x27;).getDataRange().getValues();
+  const alunos = [];
+  for (let i = 1; i &lt; al.length; i++) {
+    const pin = String(al[i][1] || &#x27;&#x27;).trim();
+    if (!pin || !String(al[i][0] || &#x27;&#x27;).trim()) continue;   // linha sem nome = código reservado, ainda sem aluno
+    alunos.push({
+      linha: i + 1, nome: String(al[i][0] || &#x27;&#x27;).trim() || &#x27;Sem nome&#x27;, pin: pin,
+      aparelho: String(al[i][2] || &#x27;&#x27;).trim(), faixa: String(al[i][3] || &#x27;&#x27;).trim(), grau: int_(al[i][4]),
+      desde: parseData_(al[i][5]), extras: int_(al[i][6]),
+      nascimento: parseData_(al[i][7]), sexo: String(al[i][8] || &#x27;&#x27;).trim().toUpperCase().charAt(0),
+      peso: num_(al[i][9])
+    });
+  }
+
+  const pv = planilha_(&#x27;Presencas&#x27;).getDataRange().getValues();
+  const pres = [], porPin = {};
+  for (let i = 1; i &lt; pv.length; i++) {
+    const data = fmtData_(pv[i][0]), pin = String(pv[i][3] || &#x27;&#x27;).trim();
+    if (!data || !pin) continue;
+    pres.push({ data: data, hora: fmtHora_(pv[i][1]), nome: String(pv[i][2] || &#x27;&#x27;), pin: pin, dist: pv[i][4] });
+    (porPin[pin] = porPin[pin] || []).push(data);
+  }
+
+  return { cfg: cfg, grads: grads, alunos: alunos, pres: pres, porPin: porPin, hoje: agora_(&#x27;yyyy-MM-dd&#x27;) };
+}
+
+function acharAluno_(ctx, pin) {
+  for (let i = 0; i &lt; ctx.alunos.length; i++) if (ctx.alunos[i].pin === pin) return ctx.alunos[i];
+  return null;
+}
+
+// Posição do aluno na tabela de graduações (faixa vazia = primeira linha da tabela)
+function indiceGrad_(grads, a) {
+  if (!grads.length) return -1;
+  if (!a.faixa) return 0;
+  const f = norm_(a.faixa);
+  for (let i = 0; i &lt; grads.length; i++) if (norm_(grads[i].faixa) === f &amp;&amp; grads[i].grau === a.grau) return i;
+  return -1;
+}
+
+function progresso_(ctx, a) {
+  const xpPor = Math.max(1, int_(ctx.cfg.XP_POR_TREINO || 10));
+  const idx = indiceGrad_(ctx.grads, a);
+  const atual = idx &gt;= 0 ? ctx.grads[idx] : null;
+  const prox = idx &gt;= 0 ? (ctx.grads[idx + 1] || null) : null;
+
+  // XP = treinos depois da última graduação + treinos extras lançados pelo professor
+  const datas = ctx.porPin[a.pin] || [];
+  const treinos = datas.filter(function (d) { return !a.desde || d &gt; a.desde; }).length + a.extras;
+  const inicio = a.desde || (datas.length ? datas.slice().sort()[0] : &#x27;&#x27;);
+  const meses = inicio ? mesesEntre_(inicio, ctx.hoje) : 0;
+
+  const tNec = prox ? prox.treinos : null, mNec = prox ? prox.meses : null;
+  const temReq = tNec !== null || mNec !== null;
+  const okT = tNec === null || treinos &gt;= tNec;
+  const okM = mNec === null || meses &gt;= mNec;
+
+  // Graduômetro: a barra só enche quando treinos E tempo estão completos (usa o menor dos dois)
+  const limita = function (x) { return Math.max(0, Math.min(1, x)); };
+  const pctTreinos = tNec === null ? null : (tNec &gt; 0 ? limita(treinos / tNec) : 1);
+  const pctTempo = mNec === null ? null : (mNec &gt; 0 ? limita((inicio ? diasEntre_(inicio, ctx.hoje) : 0) / (mNec * 30.44)) : 1);
+  let pct = 0;
+  if (atual &amp;&amp; !prox) pct = 1;
+  else if (pctTreinos !== null &amp;&amp; pctTempo !== null) pct = Math.min(pctTreinos, pctTempo);
+  else if (pctTreinos !== null) pct = pctTreinos;
+  else if (pctTempo !== null) pct = pctTempo;
+
+  return {
+    encontrado: idx &gt;= 0,
+    faixa: atual ? atual.faixa : a.faixa,
+    grau: atual ? atual.grau : a.grau,
+    nomeAtual: atual ? nomeGrad_(atual.faixa, atual.grau) : (a.faixa ? nomeGrad_(a.faixa, a.grau) : &#x27;Sem graduação&#x27;),
+    topo: !!atual &amp;&amp; !prox,
+    nomeProx: prox ? nomeGrad_(prox.faixa, prox.grau) : &#x27;&#x27;,
+    treinos: treinos, treinosNec: tNec, faltamTreinos: tNec === null ? 0 : Math.max(0, tNec - treinos),
+    meses: meses, mesesNec: mNec,
+    xpPor: xpPor, xp: Math.max(0, treinos) * xpPor, xpNec: tNec === null ? null : tNec * xpPor,
+    pct: pct, temReq: temReq, apto: !!prox &amp;&amp; temReq &amp;&amp; okT &amp;&amp; okM,
+    totalTreinos: datas.length
+  };
+}
+
+// Ranking de presença: só conta presença registrada pelo QR, independe da faixa
+function ranking_(ctx, prefixoData) {
+  const cont = {};
+  ctx.pres.forEach(function (x) {
+    if (!prefixoData || x.data.indexOf(prefixoData) === 0) cont[x.pin] = (cont[x.pin] || 0) + 1;
+  });
+  const l = ctx.alunos.filter(function (a) { return cont[a.pin]; }).map(function (a) {
+    const i = indiceGrad_(ctx.grads, a);
+    return { pin: a.pin, nome: a.nome, treinos: cont[a.pin], faixa: i &gt;= 0 ? ctx.grads[i].faixa : a.faixa };
+  });
+  l.sort(function (x, y) { return (y.treinos - x.treinos) || x.nome.localeCompare(y.nome); });
+  let pos = 0, ant = -1;
+  l.forEach(function (r, i) { if (r.treinos !== ant) { pos = i + 1; ant = r.treinos; } r.pos = pos; });
+  return l;
+}
+
+function publico_(lista, pinEu) {
+  return lista.map(function (r) {
+    const o = { pos: r.pos, nome: r.nome, treinos: r.treinos, faixa: r.faixa };
+    if (pinEu &amp;&amp; r.pin === pinEu) o.eu = true;
+    return o;
+  });
+}
+
+function painelAluno_(ctx, a) {
+  const mes = ctx.hoje.slice(0, 7);
+  return {
+    nome: a.nome,
+    ficha: ficha_(ctx, a),
+    foto: fotoDe_(a.pin),
+    progresso: progresso_(ctx, a),
+    mesNome: MESES[Number(mes.slice(5, 7)) - 1],
+    rankingMes: publico_(ranking_(ctx, mes), a.pin),
+    rankingGeral: publico_(ranking_(ctx, &#x27;&#x27;), a.pin)
+  };
+}
+
+/* ===================== Ficha do atleta: idade e peso (tabelas IBJJF) ===================== */
+
+// Categoria de idade IBJJF: idade = ano atual - ano de nascimento (não importa o dia do aniversário)
+const IDADES_IBJJF = [
+  [4, &#x27;Pré-Mirim 1&#x27;], [5, &#x27;Pré-Mirim 2&#x27;], [6, &#x27;Pré-Mirim 3&#x27;], [7, &#x27;Mirim 1&#x27;], [8, &#x27;Mirim 2&#x27;], [9, &#x27;Mirim 3&#x27;],
+  [10, &#x27;Infantil 1&#x27;], [11, &#x27;Infantil 2&#x27;], [12, &#x27;Infantil 3&#x27;], [13, &#x27;Infanto-Juvenil 1&#x27;], [14, &#x27;Infanto-Juvenil 2&#x27;],
+  [15, &#x27;Infanto-Juvenil 3&#x27;], [16, &#x27;Juvenil 1&#x27;], [17, &#x27;Juvenil 2&#x27;], [18, &#x27;Adulto&#x27;], [30, &#x27;Master 1&#x27;], [36, &#x27;Master 2&#x27;],
+  [41, &#x27;Master 3&#x27;], [46, &#x27;Master 4&#x27;], [51, &#x27;Master 5&#x27;], [56, &#x27;Master 6&#x27;], [61, &#x27;Master 7&#x27;]
+];
+
+// Pesos IBJJF com kimono (kg máximo de cada categoria; null = sem limite)
+const PESOS_IBJJF = {
+  adultoM: [[&#x27;Galo&#x27;, 57.5], [&#x27;Pluma&#x27;, 64], [&#x27;Pena&#x27;, 70], [&#x27;Leve&#x27;, 76], [&#x27;Médio&#x27;, 82.3], [&#x27;Meio-Pesado&#x27;, 88.3], [&#x27;Pesado&#x27;, 94.3], [&#x27;Super-Pesado&#x27;, 100.5], [&#x27;Pesadíssimo&#x27;, null]],
+  adultoF: [[&#x27;Galo&#x27;, 48.5], [&#x27;Pluma&#x27;, 53.5], [&#x27;Pena&#x27;, 58.5], [&#x27;Leve&#x27;, 64], [&#x27;Médio&#x27;, 69], [&#x27;Meio-Pesado&#x27;, 74], [&#x27;Pesado&#x27;, 79.3], [&#x27;Super-Pesado&#x27;, null]],
+  juvenilM: [[&#x27;Galo&#x27;, 53.5], [&#x27;Pluma&#x27;, 58.5], [&#x27;Pena&#x27;, 64], [&#x27;Leve&#x27;, 69], [&#x27;Médio&#x27;, 74], [&#x27;Meio-Pesado&#x27;, 79.3], [&#x27;Pesado&#x27;, 84.3], [&#x27;Super-Pesado&#x27;, 89.3], [&#x27;Pesadíssimo&#x27;, null]],
+  juvenilF: [[&#x27;Galo&#x27;, 44.3], [&#x27;Pluma&#x27;, 48.3], [&#x27;Pena&#x27;, 52.5], [&#x27;Leve&#x27;, 56.5], [&#x27;Médio&#x27;, 60.5], [&#x27;Meio-Pesado&#x27;, 65], [&#x27;Pesado&#x27;, 69], [&#x27;Super-Pesado&#x27;, null]]
+};
+
+function ficha_(ctx, a) {
+  const f = { nascimento: &#x27;&#x27;, idade: null, categoriaIdade: &#x27;&#x27;, sexo: a.sexo === &#x27;F&#x27; ? &#x27;Feminino&#x27; : (a.sexo === &#x27;M&#x27; ? &#x27;Masculino&#x27; : &#x27;&#x27;),
+              peso: a.peso || null, categoriaPeso: &#x27;&#x27;, faixaPeso: &#x27;&#x27;, avisoPeso: &#x27;&#x27; };
+  if (a.nascimento) {
+    const n = a.nascimento.split(&#x27;-&#x27;).map(Number), h = ctx.hoje.split(&#x27;-&#x27;).map(Number);
+    f.nascimento = (&#x27;0&#x27; + n[2]).slice(-2) + &#x27;/&#x27; + (&#x27;0&#x27; + n[1]).slice(-2) + &#x27;/&#x27; + n[0];
+    f.idade = h[0] - n[0] - ((h[1] &lt; n[1] || (h[1] === n[1] &amp;&amp; h[2] &lt; n[2])) ? 1 : 0);
+    const idadeIbjjf = h[0] - n[0];
+    for (let i = 0; i &lt; IDADES_IBJJF.length; i++) if (idadeIbjjf &gt;= IDADES_IBJJF[i][0]) f.categoriaIdade = IDADES_IBJJF[i][1];
+    if (!f.categoriaIdade) f.categoriaIdade = &#x27;Abaixo da idade mínima&#x27;;
+  }
+  if (f.peso) {
+    if (!a.sexo) f.avisoPeso = &#x27;Preencha o sexo para calcular a categoria de peso.&#x27;;
+    else if (f.idade === null) f.avisoPeso = &#x27;Preencha a data de nascimento para calcular a categoria de peso.&#x27;;
+    else {
+      const idadeIbjjf = Number(ctx.hoje.slice(0, 4)) - Number(a.nascimento.slice(0, 4));
+      const tabela = idadeIbjjf &gt;= 18 ? PESOS_IBJJF[&#x27;adulto&#x27; + a.sexo] : (idadeIbjjf &gt;= 16 ? PESOS_IBJJF[&#x27;juvenil&#x27; + a.sexo] : null);
+      if (!tabela) f.avisoPeso = &#x27;Categorias de peso infantis não estão no sistema.&#x27;;
+      else {
+        let ant = null;
+        for (let i = 0; i &lt; tabela.length; i++) {
+          const max = tabela[i][1];
+          if (max === null || f.peso &lt;= max) {
+            f.categoriaPeso = tabela[i][0];
+            f.faixaPeso = ant === null ? &#x27;até &#x27; + kg_(max) : (max === null ? &#x27;acima de &#x27; + kg_(ant) : kg_(ant + 0.1) + &#x27; a &#x27; + kg_(max));
+            break;
+          }
+          ant = max;
+        }
+      }
+    }
+  }
+  return f;
+}
+
+function kg_(n) { return String(Math.round(n * 10) / 10).replace(&#x27;.&#x27;, &#x27;,&#x27;) + &#x27; kg&#x27;; }
+function num_(v) { const n = Number(String(v == null ? &#x27;&#x27; : v).replace(&#x27;,&#x27;, &#x27;.&#x27;).replace(/[^\d.]/g, &#x27;&#x27;)); return isFinite(n) &amp;&amp; n &gt; 0 ? n : 0; }
+
+function nomeGrad_(faixa, grau) { return grau &gt; 0 ? faixa + &#x27; &#x27; + grau + &#x27;º grau&#x27; : &#x27;Faixa &#x27; + faixa; }
+
+function norm_(s) {
+  return String(s || &#x27;&#x27;).normalize(&#x27;NFD&#x27;).replace(/[̀-ͯ]/g, &#x27;&#x27;).toLowerCase()
+    .replace(/^faixa\s+/, &#x27;&#x27;).replace(/\s+/g, &#x27; &#x27;).trim();
+}
+
+function diasEntre_(de, ate) {
+  const a = de.split(&#x27;-&#x27;).map(Number), b = ate.split(&#x27;-&#x27;).map(Number);
+  return Math.max(0, Math.round((Date.UTC(b[0], b[1] - 1, b[2]) - Date.UTC(a[0], a[1] - 1, a[2])) / 86400000));
+}
+
+function mesesEntre_(de, ate) {
+  const a = de.split(&#x27;-&#x27;).map(Number), b = ate.split(&#x27;-&#x27;).map(Number);
+  let m = (b[0] - a[0]) * 12 + (b[1] - a[1]);
+  if (b[2] &lt; a[2]) m--;
+  return Math.max(0, m);
+}
+
+/* ===================== Utilitários ===================== */
+
+function segredo_() {
+  const s = PropertiesService.getScriptProperties().getProperty(&#x27;SEGREDO&#x27;);
+  if (!s) throw new Error(&#x27;Rode a função &quot;configurar&quot; antes de usar.&#x27;);
+  return s;
+}
+
+function tokenPara_(janela) {
+  const sig = Utilities.computeHmacSha256Signature(&#x27;qr:&#x27; + janela, segredo_());
+  return Utilities.base64EncodeWebSafe(sig).replace(/=+$/, &#x27;&#x27;).slice(0, 16);
+}
+
+function tokenValido_(t) {
+  if (!t) return false;
+  const j = Math.floor(Date.now() / 1000 / JANELA_SEG);
+  for (let k = 0; k &lt; JANELAS_ACEITAS; k++) if (tokenPara_(j - k) === t) return true;
+  return false;
+}
+
+function dentroDoHorario_(cfg) {
+  const dias = String(cfg.DIAS_SEMANA || &#x27;&#x27;).replace(/\s/g, &#x27;&#x27;);
+  if (dias &amp;&amp; dias.split(&#x27;,&#x27;).indexOf(agora_(&#x27;u&#x27;)) &lt; 0) return false;
+  const h = agora_(&#x27;HH:mm&#x27;);
+  const ini = fmtHora_(cfg.HORA_INICIO), fim = fmtHora_(cfg.HORA_FIM);
+  if (ini &amp;&amp; h &lt; ini) return false;
+  if (fim &amp;&amp; h &gt; fim) return false;
+  return true;
+}
+
+function distanciaM_(lat1, lng1, lat2, lng2) {
+  const R = 6371000, rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad, dLng = (lng2 - lng1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+function lerConfig_() {
+  const dados = planilha_(&#x27;Config&#x27;).getDataRange().getValues();
+  const cfg = {};
+  for (let i = 1; i &lt; dados.length; i++) {
+    const v = dados[i][1];
+    cfg[String(dados[i][0]).trim()] = v instanceof Date ? Utilities.formatDate(v, TZ, &#x27;HH:mm&#x27;) : String(v).trim();
+  }
+  return cfg;
+}
+
+function planilha_(nome) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nome);
+  if (!sh) throw new Error(&#x27;Aba &quot;&#x27; + nome + &#x27;&quot; não existe. Rode a função &quot;configurar&quot; no Apps Script.&#x27;);
+  return sh;
+}
+
+function int_(v) {
+  const n = parseInt(String(v == null ? &#x27;&#x27; : v).replace(/[^\d-]/g, &#x27;&#x27;), 10);
+  return isFinite(n) ? n : 0;
+}
+function intOuNulo_(v) { return String(v == null ? &#x27;&#x27; : v).trim() === &#x27;&#x27; ? null : int_(v); }
+
+function parseData_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, &#x27;yyyy-MM-dd&#x27;);
+  const s = String(v || &#x27;&#x27;).trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return m[1] + &#x27;-&#x27; + m[2] + &#x27;-&#x27; + m[3];
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/);
+  if (m) return (m[3].length === 2 ? &#x27;20&#x27; + m[3] : m[3]) + &#x27;-&#x27; + (&#x27;0&#x27; + m[2]).slice(-2) + &#x27;-&#x27; + (&#x27;0&#x27; + m[1]).slice(-2);
+  return &#x27;&#x27;;
+}
+
+function agora_(formato) { return Utilities.formatDate(new Date(), TZ, formato); }
+function fmtData_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, &#x27;yyyy-MM-dd&#x27;) : String(v).trim(); }
+function fmtHora_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, &#x27;HH:mm&#x27;);
+  const m = String(v || &#x27;&#x27;).trim().match(/^(\d{1,2}):(\d{2})/);
+  return m ? (&#x27;0&#x27; + m[1]).slice(-2) + &#x27;:&#x27; + m[2] : &#x27;&#x27;;
+}
+</textarea>
+</div><script>
+document.getElementById('b').onclick = async () => {
+  const t = document.getElementById('t'), m = document.getElementById('m');
+  try { await navigator.clipboard.writeText(t.value); m.textContent = 'Copiado! Agora cole no Apps Script.'; }
+  catch(e){ t.focus(); t.select(); document.execCommand('copy'); m.textContent = 'Copiado! Agora cole no Apps Script.'; }
+};
+</script></body></html>
