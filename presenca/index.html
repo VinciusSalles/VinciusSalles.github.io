@@ -95,6 +95,11 @@ summary span{color:var(--xp);font-size:16px}
 .al .nomebt{min-height:44px;padding:0;font-size:17px}
 .semqr{text-align:center;margin:14px auto 0;max-width:420px;color:var(--ink)}
 .codcurto{display:inline-block;font-size:30px;font-weight:900;letter-spacing:.18em;color:var(--xp);vertical-align:middle;margin-left:4px}
+.pedidos{margin-top:18px;border:2px solid var(--xp);border-radius:18px;padding:16px;background:rgba(242,183,5,.08)}
+.ped{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.ped .sub{font-size:14px;color:var(--mute)}
+.ped .bts{display:flex;gap:8px;flex:none}
+.ped button{width:auto;min-height:44px;margin:0;padding:0 14px;font-size:15px}
 .al button{width:auto;min-height:42px;margin:0;padding:0 16px;font-size:15px;flex:none}
 @media(prefers-reduced-motion:reduce){.barra i,.xp i{transition:none}}
 </style>
@@ -134,8 +139,14 @@ summary span{color:var(--xp);font-size:16px}
     <p>O código muda sozinho a cada poucos segundos. Foto ou print não funciona depois.</p>
     <div id="qr" aria-label="QR Code da presença"></div>
     <div class="barra"><i id="barra"></i></div>
-    <p class="semqr">Sem câmera? No site, toque em <b>Marcar sem QR Code</b> e digite <span id="codigoCurto" class="codcurto">····</span></p>
+    <p class="semqr">Não consegue ler? O aluno abre o site e toca em <b>Pedir confirmação ao professor</b>.</p>
     <div id="msgProf" class="msg"></div>
+
+    <div id="pedidos" class="pedidos oculto">
+      <h2 style="margin:0 0 4px">Pedidos de presença</h2>
+      <p style="margin:0 0 6px">Alunos que não conseguiram ler o QR Code. Confirme só quem está no tatame.</p>
+      <div id="listaPedidos"></div>
+    </div>
 
     <div class="num">
       <div><b id="nPres">0</b><span>presentes hoje</span></div>
@@ -180,10 +191,9 @@ summary span{color:var(--xp);font-size:16px}
       <button id="btnProgresso">Ver meu progresso</button>
     </div>
     <div class="card">
-      <label for="codTela">Marcar sem QR Code</label>
-      <p style="margin:0 0 10px">Digite o número de 4 dígitos que aparece embaixo do QR Code, na tela do professor.</p>
-      <input id="codTela" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="0000">
-      <button id="btnSemQr">Confirmar presença</button>
+      <label>Não consegue ler o QR Code?</label>
+      <p style="margin:0">Digite seu código no campo acima e peça ao professor para confirmar sua presença.</p>
+      <button id="btnSemQr">Pedir confirmação ao professor</button>
     </div>
     <div id="msgInicio" class="msg"></div>
     <div id="painelInicio"></div>
@@ -495,24 +505,48 @@ summary span{color:var(--xp);font-size:16px}
     if (salvo && !$('painelInicio').childElementCount){ $('pinInicio').value = salvo; verProgresso(); }
   }
 
+  // Pedido de presença sem QR: o aluno pede, o professor confirma na tela dele
+  let tPedido = null;
+  function posicaoRapida(){
+    return new Promise(ok => {
+      if (!navigator.geolocation) return ok(null);
+      navigator.geolocation.getCurrentPosition(p => ok(p), () => ok(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 });
+    });
+  }
   $('btnSemQr').addEventListener('click', async () => {
-    const cod = $('codTela').value.trim(), pin = $('pinInicio').value.trim(), m = $('msgInicio');
-    if (!pin){ msg(m, 'erro', 'Digite o seu código no campo "Ver meu progresso" acima.'); return; }
-    if (!/^\d{4}$/.test(cod)){ msg(m, 'erro', 'Digite os 4 números que aparecem na tela do professor.'); return; }
-    const b = $('btnSemQr'); b.disabled = true; b.textContent = 'Conferindo localização…';
+    const pin = $('pinInicio').value.trim(), m = $('msgInicio'), b = $('btnSemQr');
+    if (!pin){ msg(m, 'erro', 'Digite o seu código no campo "Ver meu progresso" acima.'); $('pinInicio').focus(); return; }
+    b.disabled = true; b.textContent = 'Enviando pedido…'; clearTimeout(tPedido);
     try {
-      const pos = await posicao();
-      b.textContent = 'Registrando…';
-      const r = await api({ acao:'presenca', t: cod, pin: pin, aparelho: aparelho(),
-        lat: pos.coords.latitude, lng: pos.coords.longitude, prec: pos.coords.accuracy });
-      if (!r.ok) throw new Error(r.erro || 'Não foi possível registrar.');
-      ls.set('presenca_pin', pin); $('codTela').value = '';
-      const ganho = r.progresso ? ' +' + r.progresso.xpPor + ' XP.' : '';
-      msg(m, 'ok', r.repetido ? 'Sua presença já estava registrada hoje às ' + r.hora + '.' : 'Registrada às ' + r.hora + '.' + ganho + ' Bom treino!', 'Oss, ' + r.nome + '!');
-      painelAluno($('painelInicio'), r);
-    } catch(e){ msg(m, 'erro', e.message || 'Sem conexão. Tente de novo.', 'Não registrado'); }
-    b.disabled = false; b.textContent = 'Confirmar presença';
+      const pos = await posicaoRapida();
+      const dados = { acao: 'pedir', pin: pin, aparelho: aparelho() };
+      if (pos){ dados.lat = pos.coords.latitude; dados.lng = pos.coords.longitude; dados.prec = pos.coords.accuracy; }
+      const r = await api(dados);
+      if (!r.ok) throw new Error(r.erro === 'Ação inválida.' ? 'O professor ainda precisa atualizar o sistema para aceitar pedidos.' : r.erro);
+      ls.set('presenca_pin', pin);
+      if (r.status === 'confirmado'){ msg(m, 'ok', 'Sua presença já estava registrada hoje às ' + r.hora + '.', 'Oss, ' + r.nome + '!'); verProgresso(); b.disabled = false; b.textContent = 'Pedir confirmação ao professor'; return; }
+      msg(m, 'ok', 'Avise o professor: seu nome apareceu na tela dele. Assim que ele confirmar, esta tela atualiza sozinha.', 'Pedido enviado');
+      b.textContent = 'Aguardando o professor…';
+      acompanharPedido(r.id, pin, Date.now());
+    } catch(e){
+      msg(m, 'erro', e.message || 'Sem conexão. Tente de novo.', 'Não enviado');
+      b.disabled = false; b.textContent = 'Pedir confirmação ao professor';
+    }
   });
+  async function acompanharPedido(id, pin, inicio){
+    const m = $('msgInicio'), b = $('btnSemQr');
+    const fim = (t) => { b.disabled = false; b.textContent = t || 'Pedir confirmação ao professor'; };
+    try {
+      const r = await api({ acao: 'statusPedido', id: id, pin: pin });
+      if (r.ok && r.status === 'confirmado'){
+        msg(m, 'ok', 'O professor confirmou sua presença' + (r.hora ? ' às ' + r.hora : '') + '. +' + ((r.progresso && r.progresso.xpPor) || 10) + ' XP. Bom treino!', 'Oss, ' + r.nome + '!');
+        painelAluno($('painelInicio'), r); fim('Presença confirmada'); b.disabled = true; return;
+      }
+      if (r.ok && r.status === 'recusado'){ msg(m, 'erro', 'O professor não confirmou o pedido. Fale com ele.', 'Pedido recusado'); fim(); return; }
+    } catch(e){}
+    if (Date.now() - inicio > 15 * 60000){ msg(m, 'erro', 'O professor ainda não respondeu. Fale com ele e tente de novo.', 'Sem resposta'); fim(); return; }
+    tPedido = setTimeout(() => acompanharPedido(id, pin, inicio), 4000);
+  }
   $('btnProgresso').addEventListener('click', verProgresso);
   $('pinInicio').addEventListener('keydown', e => { if (e.key === 'Enter') verProgresso(); });
 
@@ -535,7 +569,7 @@ summary span{color:var(--xp);font-size:16px}
       ultimo = '';
       pintarProf(r);
       ciclarQr();
-      clearInterval(tLista); tLista = setInterval(atualizarProf, 20000);
+      clearInterval(tLista); tLista = setInterval(atualizarProf, 8000);
       manterTelaLigada();
     } catch(e){ telaLogin(e.message); }
   }
@@ -550,7 +584,6 @@ summary span{color:var(--xp);font-size:16px}
       const r = await api({ acao:'token', senha });
       if (!r.ok) throw new Error(r.erro);
       const url = base + '?t=' + encodeURIComponent(r.token);
-      if (r.codigo && $('codigoCurto')) $('codigoCurto').textContent = r.codigo;
       if (!qr) qr = new QRCode($('qr'), { text: url, width: 600, height: 600, correctLevel: QRCode.CorrectLevel.M });
       else { qr.clear(); qr.makeCode(url); }
       if ($('msgProf').classList.contains('erro')) $('msgProf').className = 'msg';
@@ -582,6 +615,7 @@ summary span{color:var(--xp);font-size:16px}
     ultimo = json;
 
     mesProf = r.mesNome || '';
+    pintarPedidos(r.pedidos || []);
     $('nPres').textContent = r.lista.length;
     $('nAlunos').textContent = r.totalAlunos;
     $('nRec').textContent = r.recusadas;
@@ -600,6 +634,33 @@ summary span{color:var(--xp);font-size:16px}
     $('txtLocal').textContent = r.localDefinido
       ? 'Local gravado. Alunos a até ' + r.raio + ' m dele conseguem registrar. Toque abaixo se quiser regravar.'
       : 'Local ainda não gravado: ninguém consegue registrar. Esteja na academia e toque no botão.';
+  }
+
+  let pedidosVistos = '';
+  function pintarPedidos(lista){
+    const box = $('pedidos'), l = $('listaPedidos');
+    box.classList.toggle('oculto', !lista.length);
+    l.textContent = '';
+    const ids = lista.map(p => p.id).join(',');
+    if (lista.length && ids !== pedidosVistos){ try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch(e){} }
+    pedidosVistos = ids;
+    lista.forEach(p => {
+      const d = el('div', 'ped'), info = el('div');
+      info.append(el('b', '', p.nome), el('div', 'sub', p.hora + ' · ' + (p.dist === '' || p.dist === null ? 'sem localização' : p.dist + ' m da academia')));
+      const bts = el('div', 'bts'), ok = el('button', '', 'Confirmar'), nao = el('button', 'sec', 'Recusar');
+      const resolver = async aceitar => {
+        ok.disabled = nao.disabled = true;
+        try {
+          const r = await api({ acao: 'resolverPedido', senha, id: p.id, aceitar: aceitar ? '1' : '0' });
+          if (!r.ok) throw new Error(r.erro);
+          msg($('msgProf'), aceitar ? 'ok' : 'erro', (aceitar ? 'Presença confirmada: ' : 'Pedido recusado: ') + r.nome + '.');
+          ultimo = ''; atualizarProf();
+        } catch(e){ msg($('msgProf'), 'erro', e.message); ok.disabled = nao.disabled = false; }
+      };
+      ok.addEventListener('click', () => resolver(true));
+      nao.addEventListener('click', () => resolver(false));
+      bts.append(nao, ok); d.append(info, bts); l.appendChild(d);
+    });
   }
 
   function pintarAlunos(lista){
