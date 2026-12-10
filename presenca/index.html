@@ -43,7 +43,7 @@ a{color:var(--ink)}
 .rot{font-size:13px;color:var(--mute);margin:0 0 2px}
 .grad{font-size:26px;font-weight:900;line-height:1.1;margin-bottom:14px}
 .faixa-g{position:relative;height:36px;border-radius:6px;background:var(--cor,#777);box-shadow:inset 0 -6px 0 rgba(0,0,0,.18),inset 0 0 0 1px rgba(0,0,0,.35)}
-.pont{position:absolute;right:12%;top:0;bottom:0;width:30%;background:#0b0b0b;display:flex;gap:7px;align-items:center;justify-content:center}
+.pont{position:absolute;right:12%;top:0;bottom:0;width:30%;background:#0b0b0b;display:flex;flex-direction:row-reverse;gap:7px;align-items:center;justify-content:flex-start;padding:0 9%}
 .pont.vermelha{background:#c8202a}
 .pont i{display:block;width:7px;height:100%;background:#f3f1ec}
 .xp{position:relative;height:16px;border-radius:8px;overflow:hidden;margin-top:16px;background:linear-gradient(90deg,#d62b2b 0%,#e8731f 30%,#f2c418 55%,#9cc63b 78%,#2fb36d 90%)}
@@ -72,7 +72,7 @@ summary span{color:var(--xp);font-size:16px}
 .al .cab{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .al .sub{font-size:14px;color:var(--mute)}
 .faixa-g.mini{height:18px;width:64px;border-radius:3px;flex:none;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18),inset 0 0 0 1px rgba(0,0,0,.35)}
-.faixa-g.mini .pont{gap:3px;right:10%}
+.faixa-g.mini .pont{gap:3px;right:10%;padding:0 7%}
 .faixa-g.mini .pont i{width:3px}
 .faixa-g.media{height:26px;width:120px;flex:none}
 .faixa-g.media .pont{gap:4px}.faixa-g.media .pont i{width:4px}
@@ -555,10 +555,12 @@ summary span{color:var(--xp);font-size:16px}
     const aptos = lista.filter(a => a.p.apto).length;
     $('resumoAptos').textContent = aptos ? '· ' + plural(aptos, 'pronto', 'prontos') + ' para graduar' : '';
     if (!lista.length){ box.appendChild(el('p', '', 'Cadastre os alunos na aba Alunos da planilha.')); return; }
-    // Ordem de graduação: faixa mais alta primeiro, depois maior grau, depois nome
+    // Ordem de graduação: faixa mais alta primeiro, depois maior grau, depois data da graduação
     const ORDEM = ['branca', 'cinza', 'amarela', 'laranja', 'verde', 'azul', 'roxa', 'marrom', 'preta', 'coral', 'vermelha'];
     const nivel = a => { const i = ORDEM.indexOf(norm(a.p.faixa).split(/\s+/)[0]); return i < 0 ? -1 : i; };
-    lista = lista.slice().sort((x, y) => (nivel(y) - nivel(x)) || ((y.p.grau || 0) - (x.p.grau || 0)) || x.nome.localeCompare(y.nome, 'pt-BR'));
+    // mesma faixa e mesmo grau: quem graduou primeiro vem antes (sem data vai para o fim)
+    const data = a => a.desde || '9999-99-99';
+    lista = lista.slice().sort((x, y) => (nivel(y) - nivel(x)) || ((y.p.grau || 0) - (x.p.grau || 0)) || data(x).localeCompare(data(y)) || x.nome.localeCompare(y.nome, 'pt-BR'));
     lista.forEach(a => {
       const p = a.p, d = el('div', 'al'), cab = el('div', 'cab');
       cab.appendChild(el('b', '', a.nome));
