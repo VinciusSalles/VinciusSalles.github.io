@@ -171,6 +171,7 @@ summary span{color:var(--xp);font-size:16px}
   <section id="vFichaProf" class="oculto">
     <button class="sec" id="btnVoltarProf" style="margin-top:0">← Voltar para a aula</button>
     <button id="btnPresencaManual">Marcar presença de hoje</button>
+    <button class="sec" id="btnLiberarCelular">Liberar celular do aluno</button>
     <div id="msgFichaProf" class="msg"></div>
     <div id="painelFichaProf"></div>
   </section>
@@ -645,6 +646,7 @@ summary span{color:var(--xp);font-size:16px}
   async function abrirFicha(a){
     fichaAberta = a;
     $('btnPresencaManual').disabled = false; $('btnPresencaManual').textContent = 'Marcar presença de hoje';
+    $('btnLiberarCelular').disabled = false;
     mostrar('vFichaProf'); window.scrollTo(0, 0);
     const alvo = $('painelFichaProf'), m = $('msgFichaProf');
     m.className = 'msg'; alvo.textContent = '';
@@ -688,6 +690,17 @@ summary span{color:var(--xp);font-size:16px}
       msg(m, 'ok', r.repetido ? a.nome + ' já tinha presença hoje, às ' + r.hora + '.' : 'Presença de ' + a.nome + ' marcada às ' + r.hora + '.');
       b.textContent = 'Presença marcada'; ultimo = '';
       return;
+    } catch(e){ msg(m, 'erro', e.message); }
+    b.disabled = false;
+  });
+  $('btnLiberarCelular').addEventListener('click', async () => {
+    const a = fichaAberta; if (!a) return;
+    if (!confirm('Liberar o celular de ' + a.nome + '? O próximo celular em que ele marcar presença fica ligado ao código dele.')) return;
+    const b = $('btnLiberarCelular'), m = $('msgFichaProf'); b.disabled = true;
+    try {
+      const r = await api({ acao:'liberarCelular', senha, pin: a.pin });
+      if (!r.ok) throw new Error(r.erro === 'Ação inválida.' ? 'Atualize o Code.gs no Apps Script para usar este botão.' : r.erro);
+      msg(m, 'ok', r.tinha ? 'Celular de ' + r.nome + ' liberado. Na próxima presença, o celular novo fica ligado.' : r.nome + ' ainda não tinha celular ligado.');
     } catch(e){ msg(m, 'erro', e.message); }
     b.disabled = false;
   });

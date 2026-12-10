@@ -146,6 +146,7 @@ function doGet(e) {
       case &#x27;graduar&#x27;:   out = acaoGraduar_(p); break;
       case &#x27;fichaProf&#x27;: out = acaoFichaProf_(p); break;
       case &#x27;presencaManual&#x27;: out = acaoPresencaManual_(p); break;
+      case &#x27;liberarCelular&#x27;: out = acaoLiberarCelular_(p); break;
       case &#x27;pedir&#x27;:          out = acaoPedir_(p); break;
       case &#x27;statusPedido&#x27;:   out = acaoStatusPedido_(p); break;
       case &#x27;resolverPedido&#x27;: out = acaoResolverPedido_(p); break;
@@ -298,9 +299,7 @@ function acaoProgresso_(p) {
   const ctx = carregar_();
   const a = acharAluno_(ctx, pin);
   if (!a) return { ok: false, erro: &#x27;Código de aluno não encontrado.&#x27; };
-  if (a.aparelho &amp;&amp; a.aparelho !== String(p.aparelho || &#x27;&#x27;).trim()) {
-    return { ok: false, erro: &#x27;Este código está ligado a outro celular. Fale com o professor.&#x27; };
-  }
+  // Ver a ficha é liberado em qualquer aparelho; a trava do celular vale para presença e foto
   return Object.assign({ ok: true }, painelAluno_(ctx, a));
 }
 
@@ -471,6 +470,16 @@ function pedidosPendentes_(hoje) {
     }
   }
   return out;
+}
+
+// Professor desliga o celular do aluno (trocou de aparelho): o próximo celular que marcar presença fica ligado
+function acaoLiberarCelular_(p) {
+  exigeSenha_(p);
+  const ctx = carregar_();
+  const a = acharAluno_(ctx, String(p.pin || &#x27;&#x27;).trim());
+  if (!a) throw new Error(&#x27;Aluno não encontrado.&#x27;);
+  planilha_(&#x27;Alunos&#x27;).getRange(a.linha, 3).setValue(&#x27;&#x27;);
+  return { ok: true, nome: a.nome, tinha: !!a.aparelho };
 }
 
 // Ficha completa de um aluno para o professor (com foto e graduômetro)
