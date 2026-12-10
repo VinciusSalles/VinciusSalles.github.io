@@ -166,6 +166,12 @@ summary span{color:var(--xp);font-size:16px}
       <div id="alunosProf"></div>
     </details>
 
+    <details id="detProfs">
+      <summary>Professores</summary>
+      <p style="margin-top:8px">Toque no nome para ver a ficha e enviar a foto 3x4. Professores não marcam presença.</p>
+      <div id="profsProf"></div>
+    </details>
+
     <h2>Local da aula</h2>
     <p id="txtLocal">Esteja na academia e toque no botão para gravar a localização dela.</p>
     <button class="sec" id="btnLocal">Usar minha localização atual como local da aula</button>
@@ -359,6 +365,14 @@ summary span{color:var(--xp);font-size:16px}
   let fotoAtual = '';
 
   // Espaço da foto 3x4: toca, escolhe/tira a foto, o site corta em 3x4, diminui e envia
+  function fotoSoLeitura(foto, nome){
+    const d = el('div', 'foto' + (foto ? ' tem' : ''), foto ? '' : (nome || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase());
+    d.setAttribute('role', 'img'); d.setAttribute('aria-label', 'Foto de ' + (nome || ''));
+    if (foto) d.style.backgroundImage = 'url("' + foto + '")';
+    else { d.style.fontSize = '28px'; d.style.fontWeight = '900'; d.style.cursor = 'default'; }
+    const w = el('div'); w.appendChild(d); return w;
+  }
+
   function campoFoto(foto, alvo){
     const b = el('button', 'foto' + (foto ? ' tem' : ''), foto ? 'Trocar foto' : 'Adicionar foto 3x4');
     b.type = 'button';
@@ -407,11 +421,12 @@ summary span{color:var(--xp);font-size:16px}
     });
   }
 
-  function cardFicha(nome, f, p, alvo){
+  function cardFicha(nome, f, p, alvo, opc){
+    opc = opc || {};
     const c = el('div', 'card');
     const cab = el('div', 'fcab'), lado = el('div');
-    cab.append(campoFoto(fotoAtual, alvo), lado);
-    lado.appendChild(el('p', 'rot', 'Ficha do atleta'));
+    cab.append(opc.soLeitura ? fotoSoLeitura(fotoAtual, nome) : campoFoto(fotoAtual, alvo), lado);
+    lado.appendChild(el('p', 'rot', opc.funcao ? opc.funcao : 'Ficha do atleta'));
     lado.appendChild(el('div', 'grad', nome));
     if (p){
       lado.appendChild(desenhoFaixa(p.faixa, p.grau, 'media'));
@@ -424,18 +439,20 @@ summary span{color:var(--xp);font-size:16px}
       if (extra) d.appendChild(el('small', '', extra));
       g.appendChild(d);
     };
-    item('Nascimento', f.nascimento);
+    if (!opc.soLeitura) item('Nascimento', f.nascimento);
     item('Idade', f.idade !== null ? plural(f.idade, 'ano', 'anos') : '');
     item('Categoria de idade', f.categoriaIdade, 'IBJJF');
     item('Sexo', f.sexo);
-    item('Peso com kimono', f.peso ? String(f.peso).replace('.', ',') + ' kg' : '');
+    if (!opc.soLeitura) item('Peso com kimono', f.peso ? String(f.peso).replace('.', ',') + ' kg' : '');
     item('Categoria de peso', f.categoriaPeso, f.faixaPeso || f.avisoPeso);
-    if (alvo){
+    if (alvo && opc.funcao){
+      if (alvo.desde) item('Última graduação', alvo.desde.split('-').reverse().join('/'));
+    } else if (alvo){
       item('Código do aluno', alvo.pin);
       item('Última graduação', alvo.desde ? alvo.desde.split('-').reverse().join('/') : '');
     }
     c.appendChild(g);
-    if (!f.nascimento || !f.peso || !f.sexo) c.appendChild(el('p', 'nota', alvo
+    if (!opc.funcao && (!f.nascimento || !f.peso || !f.sexo)) c.appendChild(el('p', 'nota', alvo
       ? 'Faltam dados: complete na aba Alunos da planilha.'
       : 'Falta algum dado? Avise o professor para atualizar sua ficha.'));
     return c;
@@ -526,11 +543,25 @@ summary span{color:var(--xp);font-size:16px}
       const c = el('div', 'card');
       lista.forEach(p => {
         const d = el('div', 'prof'), info = el('div', 'info');
-        info.appendChild(el('div', 'nm', p.nome));
+        d.setAttribute('role', 'button'); d.tabIndex = 0; d.style.cursor = 'pointer';
+        const abrir = () => {
+          const ja = d.nextElementSibling && d.nextElementSibling.classList.contains('fichaProfPub');
+          c.querySelectorAll('.fichaProfPub').forEach(x => x.remove());
+          if (ja) return;
+          fotoAtual = p.foto || '';
+          const fk = cardFicha(p.nome, { idade: p.idade, categoriaIdade: p.categoriaIdade, sexo: p.sexo, categoriaPeso: p.categoriaPeso }, { faixa: p.faixa, grau: p.grau }, null, { soLeitura: true, funcao: p.funcao });
+          fk.classList.add('fichaProfPub'); fk.style.margin = '6px 0 14px';
+          d.after(fk);
+        };
+        d.addEventListener('click', abrir);
+        d.addEventListener('keydown', e => { if (e.key === 'Enter') abrir(); });
+        info.appendChild(el('div', 'nm', p.nome + ' ›'));
         info.appendChild(el('div', 'sub', p.funcao + (p.graduacao ? ' · ' + p.graduacao : '')));
         const cat = [p.idade !== null && p.idade !== undefined ? plural(p.idade, 'ano', 'anos') : '', p.categoriaIdade, p.categoriaPeso].filter(Boolean).join(' · ');
         if (cat) info.appendChild(el('div', 'sub', cat));
-        d.append(desenhoFaixa(p.faixa, p.grau, 'media'), info);
+        const mini = fotoSoLeitura(p.foto, p.nome); mini.firstChild.style.width = '56px'; mini.firstChild.style.fontSize = '16px'; mini.style.flex = '0 0 56px';
+        d.append(mini, info);
+        info.appendChild(desenhoFaixa(p.faixa, p.grau, 'mini'));
         c.appendChild(d);
       });
       box.appendChild(c);
@@ -576,6 +607,7 @@ summary span{color:var(--xp);font-size:16px}
       mostrar('vProf');
       ultimo = '';
       pintarProf(r);
+      carregarProfsProf();
       ciclarQr();
       clearInterval(tLista); tLista = setInterval(atualizarProf, 15000);
       manterTelaLigada();
@@ -684,9 +716,39 @@ summary span{color:var(--xp);font-size:16px}
     });
   }
 
+  async function carregarProfsProf(){
+    const box = $('profsProf'); if (!box) return;
+    try {
+      const r = await api({ acao: 'professores', senha });
+      if (!r.ok) return;
+      box.textContent = '';
+      if (!r.professores.length){ box.appendChild(el('p', '', 'Preencha a aba Professores da planilha.')); return; }
+      r.professores.forEach(p => {
+        const d = el('div', 'al'), cab = el('div', 'cab');
+        const nb = el('button', 'nomebt', p.nome + ' ›'); nb.type = 'button';
+        nb.addEventListener('click', () => abrirFichaProfessor(p));
+        cab.appendChild(nb); d.appendChild(cab);
+        const linha = el('div', 'quem'); linha.append(desenhoFaixa(p.faixa, p.grau, 'mini'), el('div', 'sub', p.funcao + ' · ' + (p.graduacao || '') + ' · ID ' + p.id));
+        d.appendChild(linha); box.appendChild(d);
+      });
+    } catch(e){}
+  }
+
+  function abrirFichaProfessor(p){
+    fichaAberta = null;
+    mostrar('vFichaProf'); window.scrollTo(0, 0);
+    $('btnPresencaManual').classList.add('oculto'); $('btnLiberarCelular').classList.add('oculto');
+    $('msgFichaProf').className = 'msg';
+    const alvo = $('painelFichaProf'); alvo.textContent = '';
+    fotoAtual = p.foto || '';
+    alvo.appendChild(cardFicha(p.nome, { nascimento: p.nascimento, idade: p.idade, categoriaIdade: p.categoriaIdade, sexo: p.sexo, peso: p.peso, categoriaPeso: p.categoriaPeso, faixaPeso: p.faixaPeso },
+      { faixa: p.faixa, grau: p.grau }, { pin: p.id, senha, desde: p.desde }, { funcao: p.funcao }));
+  }
+
   let mesProf = '', fichaAberta = null;
   async function abrirFicha(a){
     fichaAberta = a;
+    $('btnPresencaManual').classList.remove('oculto'); $('btnLiberarCelular').classList.remove('oculto');
     $('btnPresencaManual').disabled = false; $('btnPresencaManual').textContent = 'Marcar presença de hoje';
     $('btnLiberarCelular').disabled = false;
     mostrar('vFichaProf'); window.scrollTo(0, 0);
@@ -746,7 +808,7 @@ summary span{color:var(--xp);font-size:16px}
     } catch(e){ msg(m, 'erro', e.message); }
     b.disabled = false;
   });
-  $('btnVoltarProf').addEventListener('click', () => { mostrar('vProf'); ultimo = ''; atualizarProf(); });
+  $('btnVoltarProf').addEventListener('click', () => { mostrar('vProf'); ultimo = ''; atualizarProf(); carregarProfsProf(); });
   $('btnEntrar').addEventListener('click', () => { senha = $('senha').value; entrar(); });
   $('senha').addEventListener('keydown', e => { if (e.key === 'Enter'){ senha = $('senha').value; entrar(); } });
   $('btnSair').addEventListener('click', () => { ls.del('presenca_senha'); ls.del('presenca_lista'); senha = ''; clearTimeout(tQr); clearInterval(tLista); location.hash = ''; location.reload(); });
