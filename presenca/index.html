@@ -88,6 +88,8 @@ summary span{color:var(--xp);font-size:16px}
 .ficha span{display:block;font-size:13px;color:var(--mute)}
 .ficha b{display:block;font-size:17px;line-height:1.25}
 .ficha small{display:block;font-size:13px}
+.nomebt{background:none;border:0;padding:0;margin:0;width:auto;min-height:44px;color:var(--ink);font:inherit;font-weight:700;font-size:17px;text-align:left;text-decoration:underline;text-decoration-color:#55555f;text-underline-offset:5px;cursor:pointer}
+.al .nomebt{min-height:44px;padding:0;font-size:17px}
 .al button{width:auto;min-height:42px;margin:0;padding:0 16px;font-size:15px;flex:none}
 @media(prefers-reduced-motion:reduce){.barra i,.xp i{transition:none}}
 </style>
@@ -152,6 +154,13 @@ summary span{color:var(--xp);font-size:16px}
     <p id="txtLocal">Esteja na academia e toque no botão para gravar a localização dela.</p>
     <button class="sec" id="btnLocal">Usar minha localização atual como local da aula</button>
     <button class="sec" id="btnSair">Sair</button>
+  </section>
+
+  <!-- ===== PROFESSOR: FICHA DE UM ALUNO ===== -->
+  <section id="vFichaProf" class="oculto">
+    <button class="sec" id="btnVoltarProf" style="margin-top:0">← Voltar para a aula</button>
+    <div id="msgFichaProf" class="msg"></div>
+    <div id="painelFichaProf"></div>
   </section>
 
   <!-- ===== INÍCIO / MEU PROGRESSO ===== -->
@@ -224,7 +233,7 @@ summary span{color:var(--xp);font-size:16px}
     return id;
   }
 
-  function mostrar(v){ ['vAluno','vLogin','vProf','vInicio'].forEach(x => $(x).classList.toggle('oculto', x !== v)); }
+  function mostrar(v){ ['vAluno','vLogin','vProf','vInicio','vFichaProf'].forEach(x => $(x).classList.toggle('oculto', x !== v)); }
 
   /* ---------------- FAIXA, XP E RANKING ---------------- */
   const CORES = { branca:'#f2f0ea', cinza:'#8b8f95', amarela:'#f2c418', laranja:'#f07f1d', verde:'#2e8b3e',
@@ -266,9 +275,9 @@ summary span{color:var(--xp);font-size:16px}
     return n;
   }
 
-  function cardProgresso(r){
+  function cardProgresso(r, prof){
     const p = r.progresso, c = el('div', 'card');
-    c.appendChild(el('p', 'rot', 'Sua graduação'));
+    c.appendChild(el('p', 'rot', prof ? 'Graduômetro' : 'Sua graduação'));
     c.appendChild(el('div', 'grad', p.nomeAtual));
     c.appendChild(desenhoFaixa(p.faixa, p.grau));
     c.appendChild(el('p', 'rot', textoGrad(p.faixa, p.grau)).cloneNode(true)).style.marginTop = '8px';
@@ -279,7 +288,10 @@ summary span{color:var(--xp);font-size:16px}
     c.appendChild(l);
     notas(p).forEach(([t, k]) => c.appendChild(el('p', 'nota ' + k, t)));
     const eu = (r.rankingMes || []).find(x => x.eu);
-    c.appendChild(el('p', 'nota', eu
+    if (prof) c.appendChild(el('p', 'nota', eu
+      ? eu.pos + 'º lugar no ranking de ' + r.mesNome + ', com ' + plural(eu.treinos, 'treino', 'treinos') + '.'
+      : 'Ainda não treinou em ' + r.mesNome + '.'));
+    else c.appendChild(el('p', 'nota', eu
       ? 'Você está em ' + eu.pos + 'º lugar no ranking de ' + r.mesNome + ', com ' + plural(eu.treinos, 'treino', 'treinos') + '.'
       : 'Treine este mês para entrar no ranking de ' + r.mesNome + '.'));
     return c;
@@ -322,7 +334,7 @@ summary span{color:var(--xp);font-size:16px}
   let fotoAtual = '';
 
   // Espaço da foto 3x4: toca, escolhe/tira a foto, o site corta em 3x4, diminui e envia
-  function campoFoto(foto){
+  function campoFoto(foto, alvo){
     const b = el('button', 'foto' + (foto ? ' tem' : ''), foto ? 'Trocar foto' : 'Adicionar foto 3x4');
     b.type = 'button';
     b.setAttribute('aria-label', foto ? 'Trocar foto 3x4' : 'Adicionar foto 3x4');
@@ -335,7 +347,8 @@ summary span{color:var(--xp);font-size:16px}
       const antes = b.textContent; b.textContent = 'Enviando…'; b.classList.remove('tem');
       try {
         const dados = await foto3x4(arq);
-        const r = await apiPost({ acao: 'foto', pin: ls.get('presenca_pin') || '', aparelho: aparelho(), foto: dados });
+        const r = await apiPost(alvo ? { acao: 'foto', pin: alvo.pin, senha: alvo.senha, foto: dados }
+                                     : { acao: 'foto', pin: ls.get('presenca_pin') || '', aparelho: aparelho(), foto: dados });
         if (!r.ok) throw new Error(r.erro);
         fotoAtual = dados;
         b.style.backgroundImage = 'url("' + dados + '")'; b.classList.add('tem'); b.textContent = 'Trocar foto';
@@ -369,10 +382,10 @@ summary span{color:var(--xp);font-size:16px}
     });
   }
 
-  function cardFicha(nome, f, p){
+  function cardFicha(nome, f, p, alvo){
     const c = el('div', 'card');
     const cab = el('div', 'fcab'), lado = el('div');
-    cab.append(campoFoto(fotoAtual), lado);
+    cab.append(campoFoto(fotoAtual, alvo), lado);
     lado.appendChild(el('p', 'rot', 'Ficha do atleta'));
     lado.appendChild(el('div', 'grad', nome));
     if (p){
@@ -392,8 +405,14 @@ summary span{color:var(--xp);font-size:16px}
     item('Sexo', f.sexo);
     item('Peso com kimono', f.peso ? String(f.peso).replace('.', ',') + ' kg' : '');
     item('Categoria de peso', f.categoriaPeso, f.faixaPeso || f.avisoPeso);
+    if (alvo){
+      item('Código do aluno', alvo.pin);
+      item('Última graduação', alvo.desde ? alvo.desde.split('-').reverse().join('/') : '');
+    }
     c.appendChild(g);
-    if (!f.nascimento || !f.peso || !f.sexo) c.appendChild(el('p', 'nota', 'Falta algum dado? Avise o professor para atualizar sua ficha.'));
+    if (!f.nascimento || !f.peso || !f.sexo) c.appendChild(el('p', 'nota', alvo
+      ? 'Faltam dados: complete na aba Alunos da planilha.'
+      : 'Falta algum dado? Avise o professor para atualizar sua ficha.'));
     return c;
   }
 
@@ -530,6 +549,7 @@ summary span{color:var(--xp);font-size:16px}
     if (json === ultimo) return;           // nada mudou: não redesenha
     ultimo = json;
 
+    mesProf = r.mesNome || '';
     $('nPres').textContent = r.lista.length;
     $('nAlunos').textContent = r.totalAlunos;
     $('nRec').textContent = r.recusadas;
@@ -563,7 +583,10 @@ summary span{color:var(--xp);font-size:16px}
     lista = lista.slice().sort((x, y) => (nivel(y) - nivel(x)) || ((y.p.grau || 0) - (x.p.grau || 0)) || data(x).localeCompare(data(y)) || x.nome.localeCompare(y.nome, 'pt-BR'));
     lista.forEach(a => {
       const p = a.p, d = el('div', 'al'), cab = el('div', 'cab');
-      cab.appendChild(el('b', '', a.nome));
+      const nb = el('button', 'nomebt', a.nome + ' ›');
+      nb.type = 'button'; nb.setAttribute('aria-label', 'Abrir ficha de ' + a.nome);
+      nb.addEventListener('click', () => abrirFicha(a));
+      cab.appendChild(nb);
       if (p.nomeProx){
         const b = el('button', p.apto ? '' : 'sec', 'Graduar');
         b.addEventListener('click', () => graduar(a));
@@ -588,6 +611,27 @@ summary span{color:var(--xp);font-size:16px}
     });
   }
 
+  let mesProf = '';
+  async function abrirFicha(a){
+    mostrar('vFichaProf'); window.scrollTo(0, 0);
+    const alvo = $('painelFichaProf'), m = $('msgFichaProf');
+    m.className = 'msg'; alvo.textContent = '';
+    alvo.appendChild(el('p', '', 'Carregando a ficha de ' + a.nome + '…'));
+    let r = null;
+    try { r = await api({ acao: 'fichaProf', senha, pin: a.pin }); } catch(e){ r = null; }
+    alvo.textContent = '';
+    if (r && r.ok){
+      fotoAtual = r.foto || '';
+      alvo.append(cardFicha(r.nome, r.ficha, r.progresso, { pin: a.pin, senha, desde: r.desde }), cardProgresso(r, true));
+    } else {
+      // servidor antigo ou sem conexão: mostra o que veio na lista (sem foto)
+      fotoAtual = '';
+      alvo.append(cardFicha(a.nome, a.ficha || {}, a.p, { pin: a.pin, senha, desde: a.desde }),
+                  cardProgresso({ progresso: a.p, rankingMes: [], mesNome: mesProf }, true));
+      if (r && r.erro && r.erro !== 'Ação inválida.') msg(m, 'erro', r.erro);
+    }
+  }
+
   async function graduar(a){
     const p = a.p;
     const aviso = p.apto ? '' : '\n\nAtenção: ainda não cumpriu os requisitos.';
@@ -602,6 +646,7 @@ summary span{color:var(--xp);font-size:16px}
     } catch(e){ msg(m, 'erro', e.message); }
   }
 
+  $('btnVoltarProf').addEventListener('click', () => { mostrar('vProf'); ultimo = ''; atualizarProf(); });
   $('btnEntrar').addEventListener('click', () => { senha = $('senha').value; entrar(); });
   $('senha').addEventListener('keydown', e => { if (e.key === 'Enter'){ senha = $('senha').value; entrar(); } });
   $('btnSair').addEventListener('click', () => { ls.del('presenca_senha'); senha = ''; clearTimeout(tQr); clearInterval(tLista); location.hash = ''; location.reload(); });
