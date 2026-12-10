@@ -72,6 +72,10 @@ function configurar() {
   tent.getRange(&#x27;A:B&#x27;).setNumberFormat(&#x27;@&#x27;);
   tent.getRange(&#x27;F:F&#x27;).setNumberFormat(&#x27;@&#x27;);
 
+  const profs = aba_(ss, &#x27;Professores&#x27;, [&#x27;Nome&#x27;, &#x27;Função&#x27;, &#x27;Faixa&#x27;, &#x27;Grau&#x27;, &#x27;Data da última graduação (dd/mm/aaaa)&#x27;,
+    &#x27;Data de nascimento (dd/mm/aaaa)&#x27;, &#x27;Sexo (M/F)&#x27;, &#x27;Peso com kimono (kg)&#x27;]);
+  profs.getRange(&#x27;E:F&#x27;).setNumberFormat(&#x27;@&#x27;);
+
   const fotos = aba_(ss, &#x27;Fotos&#x27;, [&#x27;Código (PIN)&#x27;, &#x27;Foto 3x4 (não mexa — apague a linha para remover a foto)&#x27;, &#x27;Atualizada em&#x27;]);
   fotos.getRange(&#x27;A:A&#x27;).setNumberFormat(&#x27;@&#x27;);
   fotos.getRange(&#x27;C:C&#x27;).setNumberFormat(&#x27;@&#x27;);
@@ -151,6 +155,7 @@ function doGet(e) {
       case &#x27;pedir&#x27;:          out = acaoPedir_(p); break;
       case &#x27;statusPedido&#x27;:   out = acaoStatusPedido_(p); break;
       case &#x27;resolverPedido&#x27;: out = acaoResolverPedido_(p); break;
+      case &#x27;professores&#x27;: out = acaoProfessores_(); break;
       case &#x27;ping&#x27;:      out = { ok: true }; break;
       default:          out = { ok: false, erro: &#x27;Ação inválida.&#x27; };
     }
@@ -491,6 +496,27 @@ function acaoLiberarCelular_(p) {
   return { ok: true, nome: a.nome, tinha: !!a.aparelho };
 }
 
+// Professores da equipe, visíveis para os alunos no site (sem data de nascimento e sem peso exato)
+function acaoProfessores_() {
+  let lista = cacheLer_(&#x27;prof&#x27;);
+  if (!lista) {
+    const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(&#x27;Professores&#x27;);
+    const dados = sh ? sh.getDataRange().getValues() : [];
+    const hoje = agora_(&#x27;yyyy-MM-dd&#x27;);
+    lista = [];
+    for (let i = 1; i &lt; dados.length; i++) {
+      const nome = String(dados[i][0] || &#x27;&#x27;).trim();
+      if (!nome) continue;
+      const faixa = String(dados[i][2] || &#x27;&#x27;).trim(), grau = int_(dados[i][3]);
+      const f = ficha_({ hoje: hoje }, { nascimento: parseData_(dados[i][5]), sexo: String(dados[i][6] || &#x27;&#x27;).trim().toUpperCase().charAt(0), peso: num_(dados[i][7]) });
+      lista.push({ nome: nome, funcao: String(dados[i][1] || &#x27;&#x27;).trim() || &#x27;Professor&#x27;, faixa: faixa, grau: grau,
+                   graduacao: faixa ? nomeGrad_(faixa, grau) : &#x27;&#x27;, idade: f.idade, categoriaIdade: f.categoriaIdade, categoriaPeso: f.categoriaPeso });
+    }
+    cacheGravar_(&#x27;prof&#x27;, lista);
+  }
+  return { ok: true, professores: lista };
+}
+
 // Ficha completa de um aluno para o professor (com foto e graduômetro)
 function acaoFichaProf_(p) {
   exigeSenha_(p);
@@ -765,7 +791,7 @@ function cacheGravar_(chave, valor) {
 }
 
 function limparCache_() {
-  try { CacheService.getScriptCache().removeAll([&#x27;ctx:n&#x27;, &#x27;cfg:n&#x27;]); } catch (e) {}
+  try { CacheService.getScriptCache().removeAll([&#x27;ctx:n&#x27;, &#x27;cfg:n&#x27;, &#x27;prof:n&#x27;]); } catch (e) {}
 }
 
 /* ===================== Utilitários ===================== */

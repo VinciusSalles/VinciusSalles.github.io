@@ -100,6 +100,11 @@ summary span{color:var(--xp);font-size:16px}
 .ped .sub{font-size:14px;color:var(--mute)}
 .ped .bts{display:flex;gap:8px;flex:none}
 .ped button{width:auto;min-height:44px;margin:0;padding:0 14px;font-size:15px}
+.prof{display:flex;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.prof:last-child{border-bottom:0}
+.prof .info{flex:1 1 auto;min-width:0}
+.prof .nm{font-weight:700;font-size:17px}
+.prof .sub{font-size:14px;color:var(--mute)}
 .al button{width:auto;min-height:42px;margin:0;padding:0 16px;font-size:15px;flex:none}
 @media(prefers-reduced-motion:reduce){.barra i,.xp i{transition:none}}
 </style>
@@ -187,6 +192,10 @@ summary span{color:var(--xp);font-size:16px}
     </div>
     <div id="msgInicio" class="msg"></div>
     <div id="painelInicio"></div>
+    <div id="secProfessores" class="oculto">
+      <h2>Professores</h2>
+      <div id="listaProfessores"></div>
+    </div>
     <p style="margin-top:28px"><a href="#professor">Sou o professor</a></p>
   </section>
 </div>
@@ -509,7 +518,29 @@ summary span{color:var(--xp);font-size:16px}
     b.disabled = false; b.textContent = 'Atualizar minha ficha';
   }
 
+  async function carregarProfessores(){
+    const pinta = lista => {
+      const box = $('listaProfessores'); box.textContent = '';
+      $('secProfessores').classList.toggle('oculto', !lista || !lista.length);
+      if (!lista || !lista.length) return;
+      const c = el('div', 'card');
+      lista.forEach(p => {
+        const d = el('div', 'prof'), info = el('div', 'info');
+        info.appendChild(el('div', 'nm', p.nome));
+        info.appendChild(el('div', 'sub', p.funcao + (p.graduacao ? ' · ' + p.graduacao : '')));
+        const cat = [p.idade !== null && p.idade !== undefined ? plural(p.idade, 'ano', 'anos') : '', p.categoriaIdade, p.categoriaPeso].filter(Boolean).join(' · ');
+        if (cat) info.appendChild(el('div', 'sub', cat));
+        d.append(desenhoFaixa(p.faixa, p.grau, 'media'), info);
+        c.appendChild(d);
+      });
+      box.appendChild(c);
+    };
+    pinta(guardado('presenca_professores'));
+    try { const r = await api({ acao: 'professores' }); if (r.ok){ pinta(r.professores); guardar('presenca_professores', r.professores); } } catch(e){}
+  }
+
   function telaInicio(){
+    carregarProfessores();
     mostrar('vInicio');
     const salvo = ls.get('presenca_pin');
     if (salvo && !$('painelInicio').childElementCount){ $('pinInicio').value = salvo; verProgresso(); }
