@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presença no treino</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#101012;--card:#1b1b1f;--ink:#f3f1ec;--mute:#a19f99;--belt:#d62b2b;--ok:#2fb36d;--xp:#f2b705;--line:#2c2c31}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:560px;margin:0 auto;padding:24px 18px 48px}
+.topo{height:10px;background:linear-gradient(90deg,#111 0 72%,var(--belt) 72% 88%,#111 88%);border-bottom:1px solid var(--line)}
+h1{font-size:clamp(28px,7vw,40px);line-height:1.05;margin:18px 0 8px;font-weight:900}
+h2{font-size:20px;margin:28px 0 10px}
+p{margin:0 0 12px;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:16px}
+label{display:block;font-weight:700;margin-bottom:6px}
+input{width:100%;font:inherit;font-size:22px;letter-spacing:.15em;padding:14px;border-radius:12px;border:2px solid var(--line);background:#0c0c0e;color:var(--ink);text-align:center}
+input:focus{outline:none;border-color:var(--belt)}
+button{width:100%;min-height:54px;font:inherit;font-weight:700;font-size:18px;border:0;border-radius:14px;background:var(--belt);color:#fff;margin-top:14px;cursor:pointer}
+button.sec{background:transparent;border:2px solid var(--line);color:var(--ink);font-size:16px;min-height:48px}
+button:disabled{opacity:.55}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.msg{margin-top:16px;padding:16px;border-radius:14px;font-weight:700;display:none}
+.msg.ok{display:block;background:rgba(47,179,109,.15);border:2px solid var(--ok)}
+.msg.erro{display:block;background:rgba(214,43,43,.15);border:2px solid var(--belt)}
+.grande{font-size:28px;line-height:1.15;display:block;margin-bottom:4px}
+#qr{background:#fff;border-radius:18px;padding:16px;display:grid;place-items:center;aspect-ratio:1;max-width:420px;margin:0 auto}
+#qr img,#qr canvas{width:100%!important;height:auto!important}
+.barra{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:12px auto 0;max-width:420px}
+.barra i{display:block;height:100%;background:var(--belt);width:100%;transition:width 1s linear}
+.num{display:flex;gap:12px;margin-top:16px}
+.num div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.num b{display:block;font-size:30px}
+.num span{font-size:13px;color:var(--mute)}
+ul{list-style:none;padding:0;margin:0}
+li{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+li span{color:var(--mute);white-space:nowrap}
+.oculto{display:none}
+small{color:var(--mute)}
+a{color:var(--ink)}
+.rot{font-size:13px;color:var(--mute);margin:0 0 2px}
+.grad{font-size:26px;font-weight:900;line-height:1.1;margin-bottom:14px}
+.faixa-g{position:relative;height:36px;border-radius:6px;background:var(--cor,#777);box-shadow:inset 0 -6px 0 rgba(0,0,0,.18),inset 0 0 0 1px rgba(0,0,0,.35)}
+.pont{position:absolute;right:12%;top:0;bottom:0;width:30%;background:#0b0b0b;display:flex;gap:7px;align-items:center;justify-content:center}
+.pont.vermelha{background:#c8202a}
+.pont i{display:block;width:7px;height:100%;background:#f3f1ec}
+.xp{position:relative;height:16px;border-radius:8px;overflow:hidden;margin-top:16px;background:linear-gradient(90deg,#d62b2b 0%,#e8731f 30%,#f2c418 55%,#9cc63b 78%,#2fb36d 90%)}
+.xp i{position:absolute;top:0;right:0;bottom:0;width:100%;background:#2a2a2f;transition:width 1.1s ease-out}
+.xp.mini{height:8px;margin-top:8px}
+.lin{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:8px}
+.lin b{color:var(--xp);font-size:18px;white-space:nowrap}
+.lin span{color:var(--mute);font-size:14px;text-align:right}
+.nota{margin:10px 0 0;color:var(--ink)}
+.nota.apto{color:var(--xp);font-weight:700}
+.tabs{display:flex;gap:8px;margin-bottom:6px}
+.tabs button{flex:1;width:auto;margin:0;min-height:42px;font-size:15px;background:transparent;border:2px solid var(--line);color:var(--mute)}
+.tabs button.on{border-color:var(--xp);color:var(--ink)}
+.rk{display:grid;grid-template-columns:32px 14px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.rk:last-child{border-bottom:0}
+.rk .pos{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#2a2a2f;font-weight:700;font-size:14px}
+.rk .p1{background:#f2b705;color:#1a1400}.rk .p2{background:#c9ccd1;color:#15171a}.rk .p3{background:#c47a3a;color:#1b0d02}
+.rk .dot{width:14px;height:14px;border-radius:3px;background:var(--cor,#777);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+.rk .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk .q{color:var(--mute);white-space:nowrap;font-size:15px}
+.rk.eu{background:rgba(242,183,5,.1);border-radius:10px;padding-inline:8px;border-bottom-color:transparent}
+details{margin-top:28px}
+summary{cursor:pointer;font-weight:700;font-size:20px;padding:6px 0}
+summary span{color:var(--xp);font-size:16px}
+.al{padding:14px 0;border-bottom:1px solid var(--line)}
+.al .cab{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.al .sub{font-size:14px;color:var(--mute)}
+.faixa-g.mini{height:18px;width:64px;border-radius:3px;flex:none;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18),inset 0 0 0 1px rgba(0,0,0,.35)}
+.faixa-g.mini .pont{gap:3px;right:10%}
+.faixa-g.mini .pont i{width:3px}
+.faixa-g.media{height:26px;width:120px;flex:none}
+.faixa-g.media .pont{gap:4px}.faixa-g.media .pont i{width:4px}
+.gradlin{display:flex;align-items:center;gap:12px;grid-column:1/-1}
+.al .quem{display:flex;gap:10px;align-items:center;margin:6px 0 2px}
+.fcab{display:flex;gap:16px;align-items:flex-start;margin-bottom:16px}
+.foto{width:96px;aspect-ratio:3/4;flex:none;border-radius:10px;border:2px dashed #3a3a40;background:#141417 center/cover no-repeat;display:grid;place-items:center;text-align:center;font-size:12px;line-height:1.3;color:var(--mute);padding:6px;cursor:pointer;margin:0;min-height:0;width:96px;font-weight:500}
+.foto.tem{border:2px solid #3a3a40;color:transparent}
+.fcab .grad{margin-bottom:8px}
+.fcab .faixa-g{margin-top:4px}
+.ficha{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;margin-top:4px}
+.ficha div{min-width:0}
+.ficha span{display:block;font-size:13px;color:var(--mute)}
+.ficha b{display:block;font-size:17px;line-height:1.25}
+.ficha small{display:block;font-size:13px}
+.al button{width:auto;min-height:42px;margin:0;padding:0 16px;font-size:15px;flex:none}
+@media(prefers-reduced-motion:reduce){.barra i,.xp i{transition:none}}
+</style>
+</head>
+<body>
+<div class="topo"></div>
+<div class="wrap">
+
+  <!-- ===== ALUNO: REGISTRAR PRESENÇA (aberto pelo QR Code) ===== -->
+  <section id="vAluno" class="oculto">
+    <h1>Registrar presença</h1>
+    <p>Digite o código que o professor te deu. O seu celular vai confirmar que você está no treino.</p>
+    <div class="card">
+      <label for="pin">Seu código</label>
+      <input id="pin" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="••••">
+      <button id="btnPresenca">Confirmar presença</button>
+    </div>
+    <div id="msgAluno" class="msg"></div>
+    <div id="painelAluno"></div>
+    <p style="margin-top:18px"><small>Ao confirmar, o navegador vai pedir sua localização. Ela é usada só para conferir que você está na academia.</small></p>
+  </section>
+
+  <!-- ===== PROFESSOR: LOGIN ===== -->
+  <section id="vLogin" class="oculto">
+    <h1>Tela do professor</h1>
+    <div class="card">
+      <label for="senha">Senha</label>
+      <input id="senha" type="password" autocomplete="current-password" style="letter-spacing:normal">
+      <button id="btnEntrar">Entrar</button>
+    </div>
+    <div id="msgLogin" class="msg"></div>
+  </section>
+
+  <!-- ===== PROFESSOR: PAINEL ===== -->
+  <section id="vProf" class="oculto">
+    <h1>Aponte a câmera aqui</h1>
+    <p>O código muda sozinho a cada poucos segundos. Foto ou print não funciona depois.</p>
+    <div id="qr" aria-label="QR Code da presença"></div>
+    <div class="barra"><i id="barra"></i></div>
+    <div id="msgProf" class="msg"></div>
+
+    <div class="num">
+      <div><b id="nPres">0</b><span>presentes hoje</span></div>
+      <div><b id="nAlunos">0</b><span>alunos cadastrados</span></div>
+      <div><b id="nRec">0</b><span>tentativas recusadas</span></div>
+    </div>
+
+    <h2>Presentes hoje</h2>
+    <ul id="lista"><li><span>Ninguém ainda.</span></li></ul>
+
+    <h2>Ranking de presença</h2>
+    <div id="rankingProf"></div>
+
+    <details id="detAlunos">
+      <summary>Progresso dos alunos <span id="resumoAptos"></span></summary>
+      <p style="margin-top:8px">Toque em Graduar quando entregar a faixa ou o grau. A barra do aluno recomeça do zero para a próxima graduação.</p>
+      <div id="msgAlunos" class="msg"></div>
+      <div id="alunosProf"></div>
+    </details>
+
+    <h2>Local da aula</h2>
+    <p id="txtLocal">Esteja na academia e toque no botão para gravar a localização dela.</p>
+    <button class="sec" id="btnLocal">Usar minha localização atual como local da aula</button>
+    <button class="sec" id="btnSair">Sair</button>
+  </section>
+
+  <!-- ===== INÍCIO / MEU PROGRESSO ===== -->
+  <section id="vInicio" class="oculto">
+    <h1>Presença no treino</h1>
+    <p>Para marcar presença, leia o QR Code que aparece na tela do professor, na academia.</p>
+    <div class="card">
+      <label for="pinInicio">Ver meu progresso</label>
+      <input id="pinInicio" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="Seu código">
+      <button id="btnProgresso">Ver meu progresso</button>
+    </div>
+    <div id="msgInicio" class="msg"></div>
+    <div id="painelInicio"></div>
+    <p style="margin-top:28px"><a href="#professor">Sou o professor</a></p>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+{
+  /* >>>>>> COLE AQUI A URL DO SEU APP DA WEB (termina em /exec) <<<<<< */
+  const API_URL = 'https://script.google.com/macros/s/AKfycbykpasOFoca--FPIyHRLzicZPG1RlQPTu1MWiYL_W0hTsc6TY3rxVHXkjaLEcE_y5j5/exec';
+
+  const $ = id => document.getElementById(id);
+  const ls = {
+    get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+    set(k,v){ try { localStorage.setItem(k,v); } catch(e){} },
+    del(k){ try { localStorage.removeItem(k); } catch(e){} }
+  };
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
+
+  async function api(params){
+    if (API_URL.indexOf('https://') !== 0) throw new Error('O site ainda não foi ligado à planilha (API_URL).');
+    const r = await fetch(API_URL + '?' + new URLSearchParams(params).toString());
+    return r.json();
+  }
+
+  async function apiPost(dados){
+    if (API_URL.indexOf('https://') !== 0) throw new Error('O site ainda não foi ligado à planilha (API_URL).');
+    const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(dados) });
+    return r.json();
+  }
+
+  function msg(alvo, tipo, texto, titulo){
+    alvo.className = 'msg ' + tipo;
+    alvo.textContent = '';
+    if (titulo) alvo.appendChild(el('span', 'grande', titulo));
+    alvo.appendChild(document.createTextNode(texto));
+  }
+
+  function posicao(){
+    return new Promise((ok, falha) => {
+      if (!navigator.geolocation) return falha(new Error('Este navegador não tem localização.'));
+      navigator.geolocation.getCurrentPosition(ok, e => {
+        const t = {1:'Você não permitiu a localização. Libere nas configurações do navegador e tente de novo.',
+                   2:'Não foi possível achar sua localização. Ligue o GPS.',
+                   3:'O GPS demorou demais. Tente de novo.'};
+        falha(new Error(t[e.code] || 'Erro de localização.'));
+      }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    });
+  }
+
+  function aparelho(){
+    let id = ls.get('presenca_aparelho');
+    if (!id){
+      id = (crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)));
+      ls.set('presenca_aparelho', id);
+    }
+    return id;
+  }
+
+  function mostrar(v){ ['vAluno','vLogin','vProf','vInicio'].forEach(x => $(x).classList.toggle('oculto', x !== v)); }
+
+  /* ---------------- FAIXA, XP E RANKING ---------------- */
+  const CORES = { branca:'#f2f0ea', cinza:'#8b8f95', amarela:'#f2c418', laranja:'#f07f1d', verde:'#2e8b3e',
+                  azul:'#1f56b8', roxa:'#6a2c9e', marrom:'#6b3f1f', preta:'#151515', coral:'#d2452f', vermelha:'#c21f1f' };
+  const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/^faixa\s+/, '').trim();
+  const corFaixa = f => CORES[norm(f).split(/\s+/)[0]] || '#777';
+  let abaRanking = 'mes';
+
+  function desenhoFaixa(faixa, grau, tam){
+    const f = el('div', 'faixa-g' + (tam ? ' ' + tam : ''));
+    f.style.setProperty('--cor', corFaixa(faixa));
+    f.setAttribute('role', 'img');
+    f.setAttribute('aria-label', 'Faixa ' + (faixa || '') + (grau > 0 ? ' com ' + plural(grau, 'grau', 'graus') : ''));
+    const p = el('div', 'pont' + (norm(faixa).indexOf('preta') === 0 ? ' vermelha' : ''));
+    for (let i = 0; i < Math.min(Math.max(grau || 0, 0), 6); i++) p.appendChild(el('i'));
+    f.appendChild(p);
+    return f;
+  }
+
+  function barraXp(pct, mini){
+    const b = el('div', 'xp' + (mini ? ' mini' : '')), i = el('i');
+    b.setAttribute('role', 'progressbar');
+    b.setAttribute('aria-valuemin', '0'); b.setAttribute('aria-valuemax', '100');
+    b.setAttribute('aria-valuenow', String(Math.round(pct * 100)));
+    b.appendChild(i);
+    // a cor fica fixa na barra (vermelho → amarelo → verde) e a parte que falta é coberta
+    requestAnimationFrame(() => requestAnimationFrame(() => { i.style.width = (100 - Math.round(pct * 100)) + '%'; }));
+    return b;
+  }
+
+  function notas(p){
+    if (!p.encontrado) return [['Sua graduação não está na tabela do professor. Avise ele.', '']];
+    if (p.topo) return [['Você está na última graduação da tabela. Oss!', 'apto']];
+    if (p.apto) return [['Requisitos cumpridos para ' + p.nomeProx + '! Agora é com o professor.', 'apto']];
+    if (!p.temReq) return [['O professor ainda não definiu o requisito para ' + p.nomeProx + '.', '']];
+    const n = [];
+    if (p.treinosNec !== null) n.push([p.faltamTreinos > 0 ? 'Faltam ' + plural(p.faltamTreinos, 'treino', 'treinos') + ' para ' + p.nomeProx + '.' : 'Treinos completos para ' + p.nomeProx + '.', '']);
+    if (p.mesesNec !== null) n.push(['Tempo desde a última graduação: ' + p.meses + ' de ' + plural(p.mesesNec, 'mês', 'meses') + '.', '']);
+    return n;
+  }
+
+  function cardProgresso(r){
+    const p = r.progresso, c = el('div', 'card');
+    c.appendChild(el('p', 'rot', 'Sua graduação'));
+    c.appendChild(el('div', 'grad', p.nomeAtual));
+    c.appendChild(desenhoFaixa(p.faixa, p.grau));
+    c.appendChild(el('p', 'rot', textoGrad(p.faixa, p.grau)).cloneNode(true)).style.marginTop = '8px';
+    c.appendChild(barraXp(p.pct));
+    const l = el('div', 'lin');
+    l.appendChild(el('b', '', (p.xpNec !== null && !p.topo) ? p.xp + ' / ' + p.xpNec + ' XP' : p.xp + ' XP'));
+    l.appendChild(el('span', '', p.topo ? 'Graduação máxima' : (p.nomeProx ? 'Próxima: ' + p.nomeProx : '')));
+    c.appendChild(l);
+    notas(p).forEach(([t, k]) => c.appendChild(el('p', 'nota ' + k, t)));
+    const eu = (r.rankingMes || []).find(x => x.eu);
+    c.appendChild(el('p', 'nota', eu
+      ? 'Você está em ' + eu.pos + 'º lugar no ranking de ' + r.mesNome + ', com ' + plural(eu.treinos, 'treino', 'treinos') + '.'
+      : 'Treine este mês para entrar no ranking de ' + r.mesNome + '.'));
+    return c;
+  }
+
+  function linhaRanking(x){
+    const d = el('div', 'rk' + (x.eu ? ' eu' : ''));
+    d.appendChild(el('span', 'pos' + (x.pos <= 3 ? ' p' + x.pos : ''), String(x.pos)));
+    const dot = el('span', 'dot');
+    dot.style.setProperty('--cor', corFaixa(x.faixa));
+    dot.title = 'Faixa ' + (x.faixa || '');
+    d.append(dot, el('span', 'n', x.eu ? x.nome + ' (você)' : x.nome), el('span', 'q', plural(x.treinos, 'treino', 'treinos')));
+    return d;
+  }
+
+  function cardRanking(r, limite){
+    const c = el('div', 'card'), tabs = el('div', 'tabs'), corpo = el('div');
+    const bMes = el('button', '', 'Mês de ' + r.mesNome), bGer = el('button', '', 'Geral');
+    tabs.append(bMes, bGer);
+    c.append(tabs, corpo);
+    const pintar = () => {
+      bMes.classList.toggle('on', abaRanking === 'mes');
+      bGer.classList.toggle('on', abaRanking === 'geral');
+      corpo.textContent = '';
+      const lista = (abaRanking === 'mes' ? r.rankingMes : r.rankingGeral) || [];
+      if (!lista.length){ corpo.appendChild(el('p', '', abaRanking === 'mes' ? 'Ninguém treinou ainda neste mês.' : 'Nenhum treino registrado ainda.')); return; }
+      let mostrar = lista.slice(0, limite);
+      const eu = lista.find(x => x.eu);
+      if (eu && mostrar.indexOf(eu) < 0) mostrar = mostrar.concat([eu]);
+      mostrar.forEach(x => corpo.appendChild(linhaRanking(x)));
+    };
+    bMes.addEventListener('click', () => { abaRanking = 'mes'; pintar(); });
+    bGer.addEventListener('click', () => { abaRanking = 'geral'; pintar(); });
+    pintar();
+    return c;
+  }
+
+  const textoGrad = (faixa, grau) => 'Faixa ' + (faixa || '—') + ' · ' + (grau > 0 ? plural(grau, 'grau', 'graus') : 'sem graus');
+
+  let fotoAtual = '';
+
+  // Espaço da foto 3x4: toca, escolhe/tira a foto, o site corta em 3x4, diminui e envia
+  function campoFoto(foto){
+    const b = el('button', 'foto' + (foto ? ' tem' : ''), foto ? 'Trocar foto' : 'Adicionar foto 3x4');
+    b.type = 'button';
+    b.setAttribute('aria-label', foto ? 'Trocar foto 3x4' : 'Adicionar foto 3x4');
+    if (foto) b.style.backgroundImage = 'url("' + foto + '")';
+    const inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true;
+    b.addEventListener('click', () => inp.click());
+    inp.addEventListener('change', async () => {
+      const arq = inp.files && inp.files[0];
+      if (!arq) return;
+      const antes = b.textContent; b.textContent = 'Enviando…'; b.classList.remove('tem');
+      try {
+        const dados = await foto3x4(arq);
+        const r = await apiPost({ acao: 'foto', pin: ls.get('presenca_pin') || '', aparelho: aparelho(), foto: dados });
+        if (!r.ok) throw new Error(r.erro);
+        fotoAtual = dados;
+        b.style.backgroundImage = 'url("' + dados + '")'; b.classList.add('tem'); b.textContent = 'Trocar foto';
+      } catch(e){
+        b.textContent = antes; if (fotoAtual) b.classList.add('tem');
+        const m = el('p', 'nota', e.message || 'Não foi possível enviar a foto.'); m.style.color = '#ff7b7b';
+        b.closest('.card').appendChild(m);
+      }
+      inp.value = '';
+    });
+    const w = el('div'); w.append(b, inp);
+    return w;
+  }
+
+  function foto3x4(arq){
+    return new Promise((ok, falha) => {
+      const img = new Image(), url = URL.createObjectURL(arq);
+      img.onload = () => {
+        const W = 240, H = 320, alvo = W / H;
+        let sw = img.naturalWidth, sh = img.naturalHeight, sx = 0, sy = 0;
+        if (sw / sh > alvo){ const n = sh * alvo; sx = (sw - n) / 2; sw = n; } else { const n = sw / alvo; sy = (sh - n) / 4; sh = n; }
+        const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+        cv.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+        URL.revokeObjectURL(url);
+        let q = 0.82, d = cv.toDataURL('image/jpeg', q);
+        while (d.length > 45000 && q > 0.3){ q -= 0.1; d = cv.toDataURL('image/jpeg', q); }
+        ok(d);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); falha(new Error('Não consegui abrir essa imagem.')); };
+      img.src = url;
+    });
+  }
+
+  function cardFicha(nome, f, p){
+    const c = el('div', 'card');
+    const cab = el('div', 'fcab'), lado = el('div');
+    cab.append(campoFoto(fotoAtual), lado);
+    lado.appendChild(el('p', 'rot', 'Ficha do atleta'));
+    lado.appendChild(el('div', 'grad', nome));
+    if (p){
+      lado.appendChild(desenhoFaixa(p.faixa, p.grau, 'media'));
+      lado.appendChild(el('p', 'nota', textoGrad(p.faixa, p.grau)));
+    }
+    c.appendChild(cab);
+    const g = el('div', 'ficha');
+    const item = (rot, val, extra) => {
+      const d = el('div'); d.append(el('span', '', rot), el('b', '', val || '—'));
+      if (extra) d.appendChild(el('small', '', extra));
+      g.appendChild(d);
+    };
+    item('Nascimento', f.nascimento);
+    item('Idade', f.idade !== null ? plural(f.idade, 'ano', 'anos') : '');
+    item('Categoria de idade', f.categoriaIdade, 'IBJJF');
+    item('Sexo', f.sexo);
+    item('Peso com kimono', f.peso ? String(f.peso).replace('.', ',') + ' kg' : '');
+    item('Categoria de peso', f.categoriaPeso, f.faixaPeso || f.avisoPeso);
+    c.appendChild(g);
+    if (!f.nascimento || !f.peso || !f.sexo) c.appendChild(el('p', 'nota', 'Falta algum dado? Avise o professor para atualizar sua ficha.'));
+    return c;
+  }
+
+  function painelAluno(alvo, r){
+    alvo.textContent = '';
+    if (!r || !r.progresso) return;
+    alvo.appendChild(cardProgresso(r));
+    if (r.ficha){ fotoAtual = r.foto || ''; alvo.appendChild(cardFicha(r.nome, r.ficha, r.progresso)); }
+    alvo.appendChild(el('h2', '', 'Ranking de presença'));
+    alvo.appendChild(cardRanking(r, 10));
+  }
+
+  /* ---------------- ALUNO ---------------- */
+  const token = new URLSearchParams(location.search).get('t');
+
+  function telaAluno(){
+    mostrar('vAluno');
+    const salvo = ls.get('presenca_pin');
+    if (salvo) $('pin').value = salvo;
+    $('btnPresenca').addEventListener('click', async () => {
+      const pin = $('pin').value.trim();
+      const m = $('msgAluno');
+      if (!pin){ msg(m, 'erro', 'Digite o seu código.'); return; }
+      const b = $('btnPresenca'); b.disabled = true; b.textContent = 'Conferindo localização…';
+      try {
+        const pos = await posicao();
+        b.textContent = 'Registrando…';
+        const r = await api({ acao:'presenca', t: token, pin: pin, aparelho: aparelho(),
+          lat: pos.coords.latitude, lng: pos.coords.longitude, prec: pos.coords.accuracy });
+        if (r.ok){
+          ls.set('presenca_pin', pin);
+          const ganho = r.progresso ? ' +' + r.progresso.xpPor + ' XP.' : '';
+          msg(m, 'ok', r.repetido ? 'Sua presença já estava registrada hoje às ' + r.hora + '.' : 'Registrada às ' + r.hora + '.' + ganho + ' Bom treino!', 'Oss, ' + r.nome + '!');
+          b.textContent = 'Presença confirmada';
+          painelAluno($('painelAluno'), r);
+          return;
+        }
+        msg(m, 'erro', r.erro || 'Não foi possível registrar.', 'Não registrado');
+      } catch(e){
+        msg(m, 'erro', e.message || 'Sem conexão. Tente de novo.', 'Não registrado');
+      }
+      b.disabled = false; b.textContent = 'Tentar de novo';
+    });
+  }
+
+  /* ---------------- INÍCIO / MEU PROGRESSO ---------------- */
+  async function verProgresso(){
+    const pin = $('pinInicio').value.trim(), m = $('msgInicio');
+    if (!pin){ msg(m, 'erro', 'Digite o seu código.'); return; }
+    const b = $('btnProgresso'); b.disabled = true; b.textContent = 'Carregando…';
+    try {
+      const r = await api({ acao:'progresso', pin: pin, aparelho: aparelho() });
+      if (!r.ok) throw new Error(r.erro || 'Não foi possível carregar.');
+      ls.set('presenca_pin', pin);
+      m.className = 'msg';
+      painelAluno($('painelInicio'), r);
+    } catch(e){
+      $('painelInicio').textContent = '';
+      msg(m, 'erro', e.message || 'Sem conexão. Tente de novo.');
+    }
+    b.disabled = false; b.textContent = 'Atualizar meu progresso';
+  }
+
+  function telaInicio(){
+    mostrar('vInicio');
+    const salvo = ls.get('presenca_pin');
+    if (salvo && !$('painelInicio').childElementCount){ $('pinInicio').value = salvo; verProgresso(); }
+  }
+
+  $('btnProgresso').addEventListener('click', verProgresso);
+  $('pinInicio').addEventListener('keydown', e => { if (e.key === 'Enter') verProgresso(); });
+
+  /* ---------------- PROFESSOR ---------------- */
+  let senha = ls.get('presenca_senha') || '';
+  let qr = null, tQr = null, tLista = null, tBarra = null, ultimo = '';
+  const base = location.origin + location.pathname;
+
+  function telaLogin(texto){
+    mostrar('vLogin');
+    if (texto) msg($('msgLogin'), 'erro', texto);
+  }
+
+  async function entrar(){
+    try {
+      const r = await api({ acao:'lista', senha });
+      if (!r.ok){ ls.del('presenca_senha'); return telaLogin(r.erro); }
+      ls.set('presenca_senha', senha);
+      mostrar('vProf');
+      ultimo = '';
+      pintarProf(r);
+      ciclarQr();
+      clearInterval(tLista); tLista = setInterval(atualizarProf, 20000);
+      manterTelaLigada();
+    } catch(e){ telaLogin(e.message); }
+  }
+
+  async function manterTelaLigada(){
+    try { if (navigator.wakeLock) await navigator.wakeLock.request('screen'); } catch(e){}
+  }
+
+  async function ciclarQr(){
+    clearTimeout(tQr);
+    try {
+      const r = await api({ acao:'token', senha });
+      if (!r.ok) throw new Error(r.erro);
+      const url = base + '?t=' + encodeURIComponent(r.token);
+      if (!qr) qr = new QRCode($('qr'), { text: url, width: 600, height: 600, correctLevel: QRCode.CorrectLevel.M });
+      else { qr.clear(); qr.makeCode(url); }
+      if ($('msgProf').classList.contains('erro')) $('msgProf').className = 'msg';
+      animarBarra(r.restante, r.janela);
+      tQr = setTimeout(ciclarQr, r.restante * 1000 + 300);
+    } catch(e){
+      msg($('msgProf'), 'erro', e.message + ' Tentando de novo…');
+      tQr = setTimeout(ciclarQr, 4000);
+    }
+  }
+
+  function animarBarra(restante, total){
+    const b = $('barra');
+    clearInterval(tBarra);
+    let s = restante;
+    const pinta = () => { b.style.width = Math.max(0, (s / total) * 100) + '%'; s--; };
+    b.style.transition = 'none'; pinta();
+    requestAnimationFrame(() => { b.style.transition = ''; });
+    tBarra = setInterval(pinta, 1000);
+  }
+
+  async function atualizarProf(){
+    try { const r = await api({ acao:'lista', senha }); if (r.ok) pintarProf(r); } catch(e){}
+  }
+
+  function pintarProf(r){
+    const json = JSON.stringify(r);
+    if (json === ultimo) return;           // nada mudou: não redesenha
+    ultimo = json;
+
+    $('nPres').textContent = r.lista.length;
+    $('nAlunos').textContent = r.totalAlunos;
+    $('nRec').textContent = r.recusadas;
+    const ul = $('lista'); ul.textContent = '';
+    if (!r.lista.length){ const li = el('li'); li.appendChild(el('span', '', 'Ninguém ainda.')); ul.appendChild(li); }
+    r.lista.slice().reverse().forEach(a => {
+      const li = el('li');
+      li.append(el('b', '', a.nome), el('span', '', a.hora + ' · ' + a.dist + ' m'));
+      ul.appendChild(li);
+    });
+
+    const rk = $('rankingProf'); rk.textContent = '';
+    rk.appendChild(cardRanking(r, 100));
+    pintarAlunos(r.alunos || []);
+
+    $('txtLocal').textContent = r.localDefinido
+      ? 'Local gravado. Alunos a até ' + r.raio + ' m dele conseguem registrar. Toque abaixo se quiser regravar.'
+      : 'Local ainda não gravado: ninguém consegue registrar. Esteja na academia e toque no botão.';
+  }
+
+  function pintarAlunos(lista){
+    const box = $('alunosProf'); box.textContent = '';
+    const aptos = lista.filter(a => a.p.apto).length;
+    $('resumoAptos').textContent = aptos ? '· ' + plural(aptos, 'pronto', 'prontos') + ' para graduar' : '';
+    if (!lista.length){ box.appendChild(el('p', '', 'Cadastre os alunos na aba Alunos da planilha.')); return; }
+    lista.forEach(a => {
+      const p = a.p, d = el('div', 'al'), cab = el('div', 'cab');
+      cab.appendChild(el('b', '', a.nome));
+      if (p.nomeProx){
+        const b = el('button', p.apto ? '' : 'sec', 'Graduar');
+        b.addEventListener('click', () => graduar(a));
+        cab.appendChild(b);
+      }
+      d.appendChild(cab);
+      const linha = el('div', 'quem');
+      linha.append(desenhoFaixa(p.faixa, p.grau, 'mini'), el('div', 'sub', p.nomeAtual + (p.nomeProx ? ' → ' + p.nomeProx : '')));
+      d.appendChild(linha);
+      const f = a.ficha || {};
+      const fic = [f.idade !== null && f.idade !== undefined ? plural(f.idade, 'ano', 'anos') : '', f.categoriaIdade,
+                   f.categoriaPeso ? f.categoriaPeso + ' (' + String(f.peso).replace('.', ',') + ' kg)' : ''].filter(Boolean).join(' · ');
+      if (fic) d.appendChild(el('div', 'sub', fic));
+      d.appendChild(barraXp(p.pct, true));
+      let info = p.treinosNec !== null ? p.treinos + ' / ' + p.treinosNec + ' treinos' : plural(p.treinos, 'treino', 'treinos');
+      if (p.mesesNec !== null) info += ' · ' + p.meses + ' / ' + p.mesesNec + ' meses';
+      if (p.apto) info += ' · pronto para graduar';
+      else if (p.topo) info += ' · última graduação';
+      else if (!p.encontrado) info += ' · graduação fora da tabela';
+      d.appendChild(el('div', 'sub', info));
+      box.appendChild(d);
+    });
+  }
+
+  async function graduar(a){
+    const p = a.p;
+    const aviso = p.apto ? '' : '\n\nAtenção: ainda não cumpriu os requisitos.';
+    if (!confirm('Graduar ' + a.nome + ' para ' + p.nomeProx + '?' + aviso)) return;
+    const m = $('msgAlunos');
+    try {
+      const r = await api({ acao:'graduar', senha, pin: a.pin });
+      if (!r.ok) throw new Error(r.erro);
+      msg(m, 'ok', r.nome + ' agora é ' + r.nova + '. Oss!');
+      ultimo = '';
+      atualizarProf();
+    } catch(e){ msg(m, 'erro', e.message); }
+  }
+
+  $('btnEntrar').addEventListener('click', () => { senha = $('senha').value; entrar(); });
+  $('senha').addEventListener('keydown', e => { if (e.key === 'Enter'){ senha = $('senha').value; entrar(); } });
+  $('btnSair').addEventListener('click', () => { ls.del('presenca_senha'); senha = ''; clearTimeout(tQr); clearInterval(tLista); location.hash = ''; location.reload(); });
+  $('btnLocal').addEventListener('click', async () => {
+    const b = $('btnLocal'); b.disabled = true; b.textContent = 'Lendo GPS…';
+    try {
+      const pos = await posicao();
+      const r = await api({ acao:'local', senha, lat: pos.coords.latitude, lng: pos.coords.longitude, prec: pos.coords.accuracy });
+      if (!r.ok) throw new Error(r.erro);
+      msg($('msgProf'), 'ok', 'Local da aula gravado (precisão ±' + r.prec + ' m).');
+      ultimo = ''; atualizarProf();
+    } catch(e){ msg($('msgProf'), 'erro', e.message); }
+    b.disabled = false; b.textContent = 'Usar minha localização atual como local da aula';
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !$('vProf').classList.contains('oculto')){ ciclarQr(); manterTelaLigada(); }
+  });
+
+  /* ---------------- ROTEAMENTO ---------------- */
+  function rotear(){
+    if (token) return telaAluno();
+    if (location.hash === '#professor') return senha ? entrar() : telaLogin();
+    telaInicio();
+  }
+  window.addEventListener('hashchange', rotear);
+  rotear();
+}
+</script>
+</body>
+</html>
