@@ -90,6 +90,7 @@ function configurar() {
 
   const props = PropertiesService.getScriptProperties();
   if (!props.getProperty(&#x27;SEGREDO&#x27;)) props.setProperty(&#x27;SEGREDO&#x27;, Utilities.getUuid() + Utilities.getUuid());
+  limparCache_();
   Logger.log(&#x27;Pronto! Troque a senha na aba Config, cadastre os alunos e ajuste a aba Graduacoes.&#x27;);
 }
 
@@ -205,10 +206,9 @@ function acaoFoto_(p) {
 
 function fotoDe_(pin) {
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(&#x27;Fotos&#x27;);
-  if (!sh) return &#x27;&#x27;;
-  const dados = sh.getDataRange().getValues();
-  for (let i = 1; i &lt; dados.length; i++) if (String(dados[i][0]).trim() === pin) return String(dados[i][1] || &#x27;&#x27;);
-  return &#x27;&#x27;;
+  if (!sh || sh.getLastRow() &lt; 2) return &#x27;&#x27;;
+  const achou = sh.getRange(2, 1, sh.getLastRow() - 1, 1).createTextFinder(pin).matchEntireCell(true).findNext();
+  return achou ? String(sh.getRange(achou.getRow(), 2).getValue() || &#x27;&#x27;) : &#x27;&#x27;;
 }
 
 /* ---------- Aluno registra presença ---------- */
@@ -271,7 +271,7 @@ function registrarPresenca_(p) {
         return recusa(&#x27;Este celular já pertence a outro aluno (&#x27; + String(dados[i][0]) + &#x27;).&#x27;);
       }
     }
-    if (!apSalvo) shA.getRange(linha + 1, 3).setValue(ap);
+    if (!apSalvo) { shA.getRange(linha + 1, 3).setValue(ap); limparCache_(); }
 
     // Já registrou hoje?
     const hoje = agora_(&#x27;yyyy-MM-dd&#x27;);
@@ -285,6 +285,7 @@ function registrarPresenca_(p) {
 
     const hora = agora_(&#x27;HH:mm&#x27;);
     shP.appendRow([hoje, hora, nome, pin, dist, prec, ap]);
+    limparCache_();
     return { ok: true, nome: nome, hora: hora, pin: pin };
   } finally {
     lock.releaseLock();
@@ -323,9 +324,13 @@ function acaoLista_(p) {
   const hoje = ctx.hoje, mes = hoje.slice(0, 7);
   const lista = ctx.pres.filter(function (x) { return x.data === hoje; })
     .map(function (x) { return { nome: x.nome, hora: x.hora, dist: x.dist }; });
-  const tent = planilha_(&#x27;Tentativas recusadas&#x27;).getDataRange().getValues();
+  const shT = planilha_(&#x27;Tentativas recusadas&#x27;), ultT = shT.getLastRow();
   let recusadas = 0;
-  for (let i = 1; i &lt; tent.length; i++) if (String(tent[i][0]).slice(0, 10) === hoje) recusadas++;
+  if (ultT &gt; 1) {
+    const qtd = Math.min(ultT - 1, 500);
+    const col = shT.getRange(ultT - qtd + 1, 1, qtd, 1).getValues();
+    for (let i = 0; i &lt; col.length; i++) if (String(col[i][0]).slice(0, 10) === hoje) recusadas++;
+  }
   const alunos = ctx.alunos.map(function (a) { return { pin: a.pin, nome: a.nome, desde: a.desde, p: progresso_(ctx, a), ficha: ficha_(ctx, a) }; })
     .sort(function (x, y) {
       return (Number(y.p.apto) - Number(x.p.apto)) || (y.p.pct - x.p.pct) || x.nome.localeCompare(y.nome);
@@ -350,6 +355,7 @@ function acaoLocal_(p) {
     if (dados[i][0] === &#x27;LAT&#x27;) sh.getRange(i + 1, 2).setValue(String(lat));
     if (dados[i][0] === &#x27;LNG&#x27;) sh.getRange(i + 1, 2).setValue(String(lng));
   }
+  limparCache_();
   return { ok: true, prec: prec };
 }
 
@@ -359,7 +365,7 @@ function acaoPresencaManual_(p) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const ctx = carregar_();
+    const ctx = carregarDaPlanilha_();
     const a = acharAluno_(ctx, String(p.pin || &#x27;&#x27;).trim());
     if (!a) throw new Error(&#x27;Aluno não encontrado.&#x27;);
     const hoje = agora_(&#x27;yyyy-MM-dd&#x27;);
@@ -367,6 +373,7 @@ function acaoPresencaManual_(p) {
     if (ja) return { ok: true, nome: a.nome, hora: ja.hora, repetido: true };
     const hora = agora_(&#x27;HH:mm&#x27;);
     planilha_(&#x27;Presencas&#x27;).appendRow([hoje, hora, a.nome, a.pin, &#x27;professor&#x27;, &#x27;&#x27;, &#x27;marcada pelo professor&#x27;]);
+    limparCache_();
     return { ok: true, nome: a.nome, hora: hora };
   } finally {
     lock.releaseLock();
@@ -380,7 +387,7 @@ function acaoPedir_(p) {
   lock.waitLock(30000);
   try {
     const cfg = lerConfig_();
-    const ctx = carregar_();
+    const ctx = carregarDaPlanilha_();
     const pin = String(p.pin || &#x27;&#x27;).trim(), ap = String(p.aparelho || &#x27;&#x27;).trim();
     if (!pin) return { ok: false, erro: &#x27;Digite o seu código.&#x27; };
     const a = acharAluno_(ctx, pin);
@@ -442,7 +449,7 @@ function acaoResolverPedido_(p) {
     if (r.d[6] !== &#x27;pendente&#x27;) return { ok: true, status: String(r.d[6]), nome: String(r.d[3]) };
     const aceitar = String(p.aceitar) === &#x27;1&#x27;;
     if (aceitar) {
-      const ctx = carregar_();
+      const ctx = carregarDaPlanilha_();
       const a = acharAluno_(ctx, String(r.d[2]));
       if (!a) throw new Error(&#x27;Aluno não encontrado.&#x27;);
       const ja = ctx.pres.find(function (x) { return x.pin === a.pin &amp;&amp; x.data === ctx.hoje; });
@@ -454,6 +461,7 @@ function acaoResolverPedido_(p) {
       }
     }
     r.sh.getRange(r.linha, 7, 1, 2).setValues([[aceitar ? &#x27;confirmado&#x27; : &#x27;recusado&#x27;, agora_(&#x27;dd/MM/yyyy HH:mm&#x27;)]]);
+    limparCache_();
     return { ok: true, status: aceitar ? &#x27;confirmado&#x27; : &#x27;recusado&#x27;, nome: String(r.d[3]) };
   } finally {
     lock.releaseLock();
@@ -475,10 +483,11 @@ function pedidosPendentes_(hoje) {
 // Professor desliga o celular do aluno (trocou de aparelho): o próximo celular que marcar presença fica ligado
 function acaoLiberarCelular_(p) {
   exigeSenha_(p);
-  const ctx = carregar_();
+  const ctx = carregarDaPlanilha_();
   const a = acharAluno_(ctx, String(p.pin || &#x27;&#x27;).trim());
   if (!a) throw new Error(&#x27;Aluno não encontrado.&#x27;);
   planilha_(&#x27;Alunos&#x27;).getRange(a.linha, 3).setValue(&#x27;&#x27;);
+  limparCache_();
   return { ok: true, nome: a.nome, tinha: !!a.aparelho };
 }
 
@@ -496,7 +505,7 @@ function acaoGraduar_(p) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const ctx = carregar_();
+    const ctx = carregarDaPlanilha_();
     const a = acharAluno_(ctx, String(p.pin || &#x27;&#x27;).trim());
     if (!a) throw new Error(&#x27;Aluno não encontrado.&#x27;);
     const idx = indiceGrad_(ctx.grads, a);
@@ -505,6 +514,7 @@ function acaoGraduar_(p) {
     if (!prox) throw new Error(a.nome + &#x27; já está na última graduação da tabela.&#x27;);
     // Nova faixa/grau, data de hoje e zera os treinos extras: a barra recomeça.
     planilha_(&#x27;Alunos&#x27;).getRange(a.linha, 4, 1, 4).setValues([[prox.faixa, prox.grau, agora_(&#x27;dd/MM/yyyy&#x27;), &#x27;&#x27;]]);
+    limparCache_();
     planilha_(&#x27;Historico de graduacoes&#x27;).appendRow([agora_(&#x27;yyyy-MM-dd&#x27;), a.nome, a.pin,
       nomeGrad_(atual.faixa, atual.grau), nomeGrad_(prox.faixa, prox.grau)]);
     return { ok: true, nome: a.nome, nova: nomeGrad_(prox.faixa, prox.grau) };
@@ -516,6 +526,14 @@ function acaoGraduar_(p) {
 /* ===================== Gamificação: XP, graduação e ranking ===================== */
 
 function carregar_() {
+  const guardado = cacheLer_(&#x27;ctx&#x27;);
+  if (guardado) { guardado.hoje = agora_(&#x27;yyyy-MM-dd&#x27;); return guardado; }
+  const ctx = carregarDaPlanilha_();
+  cacheGravar_(&#x27;ctx&#x27;, ctx);
+  return ctx;
+}
+
+function carregarDaPlanilha_() {
   const cfg = lerConfig_();
 
   const g = planilha_(&#x27;Graduacoes&#x27;).getDataRange().getValues();
@@ -719,6 +737,37 @@ function mesesEntre_(de, ate) {
   return Math.max(0, m);
 }
 
+/* ===================== Memória rápida (cache) ===================== */
+// Guarda os dados já lidos da planilha por até 60 s. Toda gravação feita pelo app limpa a memória na hora.
+// Edições feitas direto na planilha aparecem em até 1 minuto.
+const CACHE_SEG = 60;
+
+function cacheLer_(chave) {
+  const c = CacheService.getScriptCache();
+  const n = c.get(chave + &#x27;:n&#x27;);
+  if (!n) return null;
+  const nomes = [];
+  for (let i = 0; i &lt; Number(n); i++) nomes.push(chave + &#x27;:&#x27; + i);
+  const partes = c.getAll(nomes);
+  let txt = &#x27;&#x27;;
+  for (let i = 0; i &lt; nomes.length; i++) { if (partes[nomes[i]] == null) return null; txt += partes[nomes[i]]; }
+  try { return JSON.parse(txt); } catch (e) { return null; }
+}
+
+function cacheGravar_(chave, valor) {
+  try {
+    const txt = JSON.stringify(valor), TAM = 90000, obj = {};
+    let n = 0;
+    for (let i = 0; i &lt; txt.length; i += TAM) obj[chave + &#x27;:&#x27; + (n++)] = txt.slice(i, i + TAM);
+    obj[chave + &#x27;:n&#x27;] = String(n);
+    CacheService.getScriptCache().putAll(obj, CACHE_SEG);
+  } catch (e) { /* sem cache, segue normal */ }
+}
+
+function limparCache_() {
+  try { CacheService.getScriptCache().removeAll([&#x27;ctx:n&#x27;, &#x27;cfg:n&#x27;]); } catch (e) {}
+}
+
 /* ===================== Utilitários ===================== */
 
 function segredo_() {
@@ -757,6 +806,14 @@ function distanciaM_(lat1, lng1, lat2, lng2) {
 }
 
 function lerConfig_() {
+  const guardado = cacheLer_(&#x27;cfg&#x27;);
+  if (guardado) return guardado;
+  const cfg = lerConfigDaPlanilha_();
+  cacheGravar_(&#x27;cfg&#x27;, cfg);
+  return cfg;
+}
+
+function lerConfigDaPlanilha_() {
   const dados = planilha_(&#x27;Config&#x27;).getDataRange().getValues();
   const cfg = {};
   for (let i = 1; i &lt; dados.length; i++) {
