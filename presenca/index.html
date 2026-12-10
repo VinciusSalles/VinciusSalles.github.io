@@ -555,6 +555,10 @@ summary span{color:var(--xp);font-size:16px}
     const aptos = lista.filter(a => a.p.apto).length;
     $('resumoAptos').textContent = aptos ? '· ' + plural(aptos, 'pronto', 'prontos') + ' para graduar' : '';
     if (!lista.length){ box.appendChild(el('p', '', 'Cadastre os alunos na aba Alunos da planilha.')); return; }
+    // Ordem de graduação: faixa mais alta primeiro, depois maior grau, depois nome
+    const ORDEM = ['branca', 'cinza', 'amarela', 'laranja', 'verde', 'azul', 'roxa', 'marrom', 'preta', 'coral', 'vermelha'];
+    const nivel = a => { const i = ORDEM.indexOf(norm(a.p.faixa).split(/\s+/)[0]); return i < 0 ? -1 : i; };
+    lista = lista.slice().sort((x, y) => (nivel(y) - nivel(x)) || ((y.p.grau || 0) - (x.p.grau || 0)) || x.nome.localeCompare(y.nome, 'pt-BR'));
     lista.forEach(a => {
       const p = a.p, d = el('div', 'al'), cab = el('div', 'cab');
       cab.appendChild(el('b', '', a.nome));
