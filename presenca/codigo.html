@@ -39,7 +39,8 @@ const CONFIG_PADRAO = [
   [&#x27;DIAS_SEMANA&#x27;, &#x27;&#x27;, &#x27;Dias com aula: 1=seg ... 7=dom. Ex.: 1,2,3,4. Vazio = todos&#x27;],
   [&#x27;HORA_INICIO&#x27;, &#x27;&#x27;, &#x27;Ex.: 19:40. Vazio = sem limite&#x27;],
   [&#x27;HORA_FIM&#x27;, &#x27;&#x27;, &#x27;Ex.: 21:15. Vazio = sem limite&#x27;],
-  [&#x27;XP_POR_TREINO&#x27;, &#x27;10&#x27;, &#x27;Quanto de XP cada treino vale na barra do aluno&#x27;]
+  [&#x27;XP_POR_TREINO&#x27;, &#x27;10&#x27;, &#x27;Quanto de XP cada treino vale na barra do aluno&#x27;],
+  [&#x27;QR_FIXO&#x27;, &#x27;&#x27;, &#x27;Código do QR Code impresso (gerado sozinho; use o botão na tela do professor para trocar)&#x27;]
 ];
 
 /* ===================== Configuração inicial ===================== */
@@ -92,6 +93,9 @@ function configurar() {
   cfg.getRange(&#x27;B:B&#x27;).setNumberFormat(&#x27;@&#x27;);
   const chaves = cfg.getDataRange().getValues().map(function (l) { return String(l[0]).trim(); });
   CONFIG_PADRAO.forEach(function (l) { if (chaves.indexOf(l[0]) &lt; 0) cfg.appendRow(l); });
+
+  const linQr = cfg.getDataRange().getValues().findIndex(function (l) { return l[0] === &#x27;QR_FIXO&#x27;; });
+  if (linQr &gt; 0 &amp;&amp; !String(cfg.getRange(linQr + 1, 2).getValue()).trim()) cfg.getRange(linQr + 1, 2).setValue(novoCodigoQr_());
 
   const props = PropertiesService.getScriptProperties();
   if (!props.getProperty(&#x27;SEGREDO&#x27;)) props.setProperty(&#x27;SEGREDO&#x27;, Utilities.getUuid() + Utilities.getUuid());
@@ -153,6 +157,7 @@ function doGet(e) {
       case &#x27;fichaProf&#x27;: out = acaoFichaProf_(p); break;
       case &#x27;presencaManual&#x27;: out = acaoPresencaManual_(p); break;
       case &#x27;liberarCelular&#x27;: out = acaoLiberarCelular_(p); break;
+      case &#x27;qrFixo&#x27;:         out = acaoQrFixo_(p); break;
       case &#x27;pedir&#x27;:          out = acaoPedir_(p); break;
       case &#x27;statusPedido&#x27;:   out = acaoStatusPedido_(p); break;
       case &#x27;resolverPedido&#x27;: out = acaoResolverPedido_(p); break;
@@ -538,6 +543,20 @@ function acaoProfessores_(p) {
   }) };
 }
 
+// QR Code impresso: devolve o código fixo (e gera um novo se o professor pedir)
+function acaoQrFixo_(p) {
+  exigeSenha_(p);
+  const sh = planilha_(&#x27;Config&#x27;);
+  const dados = sh.getDataRange().getValues();
+  let linha = -1;
+  for (let i = 1; i &lt; dados.length; i++) if (dados[i][0] === &#x27;QR_FIXO&#x27;) { linha = i + 1; break; }
+  if (linha &lt; 0) { sh.appendRow([&#x27;QR_FIXO&#x27;, &#x27;&#x27;, &#x27;Código do QR Code impresso&#x27;]); linha = sh.getLastRow(); }
+  let cod = String(sh.getRange(linha, 2).getValue() || &#x27;&#x27;).trim();
+  if (!cod || String(p.novo) === &#x27;1&#x27;) { cod = novoCodigoQr_(); sh.getRange(linha, 2).setValue(cod); limparCache_(); }
+  const cfg = lerConfigDaPlanilha_();
+  return { ok: true, codigo: cod, horario: { dias: cfg.DIAS_SEMANA || &#x27;&#x27;, inicio: fmtHora_(cfg.HORA_INICIO), fim: fmtHora_(cfg.HORA_FIM) } };
+}
+
 // Ficha completa de um aluno para o professor (com foto e graduômetro)
 function acaoFichaProf_(p) {
   exigeSenha_(p);
@@ -828,8 +847,14 @@ function tokenPara_(janela) {
   return Utilities.base64EncodeWebSafe(sig).replace(/=+$/, &#x27;&#x27;).slice(0, 16);
 }
 
+function novoCodigoQr_() {
+  return &#x27;A&#x27; + Utilities.getUuid().replace(/-/g, &#x27;&#x27;).slice(0, 15).toUpperCase();
+}
+
 function tokenValido_(t) {
   if (!t) return false;
+  const fixo = String(lerConfig_().QR_FIXO || &#x27;&#x27;).trim();
+  if (fixo &amp;&amp; t === fixo) return true;   // QR Code impresso na academia
   const j = Math.floor(Date.now() / 1000 / JANELA_SEG);
   for (let k = 0; k &lt; JANELAS_ACEITAS; k++) if (tokenPara_(j - k) === t) return true;
   return false;

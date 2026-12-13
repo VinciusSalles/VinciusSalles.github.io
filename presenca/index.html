@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icone.jpg">
+<link rel="apple-touch-icon" href="icone.jpg">
 <title>Presença no treino</title>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -105,6 +107,24 @@ summary span{color:var(--xp);font-size:16px}
 .prof .info{flex:1 1 auto;min-width:0}
 .prof .nm{font-weight:700;font-size:17px}
 .prof .sub{font-size:14px;color:var(--mute)}
+.marca{display:flex;justify-content:center;margin:4px 0 -6px}
+.marca img{width:72px;height:72px;border-radius:50%}
+.cartaz{background:#fff;color:#111;border-radius:12px;padding:28px 22px;text-align:center;max-width:620px;margin:16px auto 0}
+.cartaz h1{color:#111;font-size:clamp(28px,6vw,44px);margin:10px 0 4px}
+.cartaz .logo{width:180px;height:180px;border-radius:50%}
+.cartaz #qrFixo{width:min(78%,420px);margin:14px auto;display:grid;place-items:center}
+.cartaz #qrFixo img,.cartaz #qrFixo canvas{width:100%!important;height:auto!important}
+.cartaz ol{text-align:left;max-width:440px;margin:8px auto 0;padding-left:22px;font-size:18px;line-height:1.5}
+.cartaz li{display:list-item;border:0;padding:3px 0;justify-content:normal}
+.cartaz .rodape{margin-top:14px;font-size:14px;color:#555}
+@media print{
+  body{background:#fff}
+  .noprint,.topo{display:none!important}
+  .wrap{padding:0;max-width:none}
+  .cartaz{border-radius:0;margin:0 auto;padding:10mm 8mm;max-width:none}
+  .cartaz #qrFixo{width:120mm}
+  @page{size:A4;margin:10mm}
+}
 .al button{width:auto;min-height:42px;margin:0;padding:0 16px;font-size:15px;flex:none}
 @media(prefers-reduced-motion:reduce){.barra i,.xp i{transition:none}}
 </style>
@@ -112,6 +132,7 @@ summary span{color:var(--xp);font-size:16px}
 <body>
 <div class="topo"></div>
 <div class="wrap">
+  <div class="marca noprint"><img src="logo.jpg" alt="Logo da equipe" width="72" height="72"></div>
 
   <!-- ===== ALUNO: REGISTRAR PRESENÇA (aberto pelo QR Code) ===== -->
   <section id="vAluno" class="oculto">
@@ -172,10 +193,38 @@ summary span{color:var(--xp);font-size:16px}
       <div id="profsProf"></div>
     </details>
 
+    <h2>QR Code impresso</h2>
+    <p>Um QR Code fixo para colar na academia. Ele só registra presença dentro da academia, no celular de cada aluno.</p>
+    <button class="sec" id="btnCartaz">Ver cartaz para imprimir</button>
+
     <h2>Local da aula</h2>
     <p id="txtLocal">Esteja na academia e toque no botão para gravar a localização dela.</p>
     <button class="sec" id="btnLocal">Usar minha localização atual como local da aula</button>
     <button class="sec" id="btnSair">Sair</button>
+  </section>
+
+  <!-- ===== PROFESSOR: CARTAZ DO QR CODE FIXO ===== -->
+  <section id="vCartaz" class="oculto">
+    <div class="noprint">
+      <button class="sec" id="btnVoltarCartaz" style="margin-top:0">← Voltar para a aula</button>
+      <button id="btnImprimir">Imprimir</button>
+      <div id="msgCartaz" class="msg"></div>
+    </div>
+    <div class="cartaz">
+      <img class="logo" src="logo.jpg" alt="Logo da equipe">
+      <h1>Marque sua presença</h1>
+      <div id="qrFixo"></div>
+      <ol>
+        <li>Aponte a câmera do celular para o QR Code.</li>
+        <li>Digite o seu código de aluno (só na primeira vez).</li>
+        <li>Permita a localização e toque em <b>Confirmar presença</b>.</li>
+      </ol>
+      <p class="rodape" id="rodapeCartaz">Funciona só dentro da academia, no seu celular.</p>
+    </div>
+    <div class="noprint">
+      <p style="margin-top:20px">Se o cartaz for fotografado e espalhado, gere um código novo: o QR antigo para de funcionar na hora e você imprime de novo.</p>
+      <button class="sec" id="btnNovoQr">Gerar código novo</button>
+    </div>
   </section>
 
   <!-- ===== PROFESSOR: FICHA DE UM ALUNO ===== -->
@@ -264,7 +313,7 @@ summary span{color:var(--xp);font-size:16px}
     return id;
   }
 
-  function mostrar(v){ ['vAluno','vLogin','vProf','vInicio','vFichaProf'].forEach(x => $(x).classList.toggle('oculto', x !== v)); }
+  function mostrar(v){ ['vAluno','vLogin','vProf','vInicio','vFichaProf','vCartaz'].forEach(x => $(x).classList.toggle('oculto', x !== v)); }
 
   /* ---------------- FAIXA, XP E RANKING ---------------- */
   const CORES = { branca:'#f2f0ea', cinza:'#8b8f95', amarela:'#f2c418', laranja:'#f07f1d', verde:'#2e8b3e',
@@ -744,6 +793,26 @@ summary span{color:var(--xp);font-size:16px}
     alvo.appendChild(cardFicha(p.nome, { nascimento: p.nascimento, idade: p.idade, categoriaIdade: p.categoriaIdade, sexo: p.sexo, peso: p.peso, categoriaPeso: p.categoriaPeso, faixaPeso: p.faixaPeso },
       { faixa: p.faixa, grau: p.grau }, { pin: p.id, senha, desde: p.desde }, { funcao: p.funcao }));
   }
+
+  let qrCartaz = null;
+  async function abrirCartaz(novo){
+    mostrar('vCartaz'); window.scrollTo(0, 0);
+    const m = $('msgCartaz'); m.className = 'msg';
+    try {
+      const r = await api(novo ? { acao: 'qrFixo', senha, novo: '1' } : { acao: 'qrFixo', senha });
+      if (!r.ok) throw new Error(r.erro === 'Ação inválida.' ? 'O servidor ainda precisa ser atualizado para gerar o QR impresso.' : r.erro);
+      const url = base + '?t=' + encodeURIComponent(r.codigo);
+      if (!qrCartaz) qrCartaz = new QRCode($('qrFixo'), { text: url, width: 800, height: 800, correctLevel: QRCode.CorrectLevel.M });
+      else { qrCartaz.clear(); qrCartaz.makeCode(url); }
+      const h = r.horario || {}, dias = { '1,2,3,4': 'segunda a quinta', '1,2,3,4,5': 'segunda a sexta' }[String(h.dias).replace(/\s/g, '')] || '';
+      $('rodapeCartaz').textContent = 'Funciona só dentro da academia, no seu celular' + (dias && h.inicio && h.fim ? ', de ' + dias + ', das ' + h.inicio + ' às ' + h.fim + '.' : '.');
+      if (novo) msg(m, 'ok', 'Código novo gerado. O QR antigo não funciona mais: imprima este.');
+    } catch(e){ msg(m, 'erro', e.message); }
+  }
+  $('btnCartaz').addEventListener('click', () => abrirCartaz(false));
+  $('btnVoltarCartaz').addEventListener('click', () => { mostrar('vProf'); ultimo = ''; atualizarProf(); });
+  $('btnImprimir').addEventListener('click', () => { try { window.print(); } catch(e){} });
+  $('btnNovoQr').addEventListener('click', () => { if (confirm('Gerar um código novo? O QR Code impresso atual vai parar de funcionar.')) abrirCartaz(true); });
 
   let mesProf = '', fichaAberta = null;
   async function abrirFicha(a){
