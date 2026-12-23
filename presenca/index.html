@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="icone.jpg">
 <link rel="apple-touch-icon" href="icone.jpg">
-<title>Presença no treino</title>
+<title>Graduômetro</title>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#101012;--card:#1b1b1f;--ink:#f3f1ec;--mute:#a19f99;--belt:#d62b2b;--ok:#2fb36d;--xp:#f2b705;--line:#2c2c31}
@@ -109,6 +109,10 @@ summary span{color:var(--xp);font-size:16px}
 .prof .sub{font-size:14px;color:var(--mute)}
 .marca{display:flex;justify-content:center;margin:4px 0 -6px}
 .marca img{width:72px;height:72px;border-radius:50%}
+.marca{flex-direction:column;align-items:center}
+.marca .nomesis,.cartaz .nomesis{font-weight:800;letter-spacing:1px;text-transform:uppercase;color:inherit}
+.marca .nomesis{margin:6px 0 0;font-size:18px;color:#fff}
+.cartaz .nomesis{font-size:30px;margin:2px 0 6px;color:#000}
 .cartaz{background:#fff;color:#111;border-radius:12px;padding:28px 22px;text-align:center;max-width:620px;margin:16px auto 0}
 .cartaz h1{color:#111;font-size:clamp(28px,6vw,44px);margin:10px 0 4px}
 .cartaz .logo{width:180px;height:180px;border-radius:50%}
@@ -132,7 +136,7 @@ summary span{color:var(--xp);font-size:16px}
 <body>
 <div class="topo"></div>
 <div class="wrap">
-  <div class="marca noprint"><img src="logo.jpg" alt="Logo da equipe" width="72" height="72"></div>
+  <div class="marca noprint"><img src="logo.jpg" alt="Logo da equipe" width="72" height="72"><p class="nomesis">Graduômetro</p></div>
 
   <!-- ===== ALUNO: REGISTRAR PRESENÇA (aberto pelo QR Code) ===== -->
   <section id="vAluno" class="oculto">
@@ -212,6 +216,7 @@ summary span{color:var(--xp);font-size:16px}
     </div>
     <div class="cartaz">
       <img class="logo" src="logo.jpg" alt="Logo da equipe">
+      <p class="nomesis">Graduômetro</p>
       <h1>Marque sua presença</h1>
       <div id="qrFixo"></div>
       <ol>
@@ -238,10 +243,10 @@ summary span{color:var(--xp);font-size:16px}
 
   <!-- ===== INÍCIO / MEU PROGRESSO ===== -->
   <section id="vInicio" class="oculto">
-    <h1>Presença no treino</h1>
+    <h1>Presença e graduação</h1>
     <p>Para marcar presença, leia o QR Code que aparece na tela do professor, na academia.</p>
     <div class="card">
-      <label for="pinInicio">Minha ficha e graduômetro</label>
+      <label for="pinInicio">Minha ficha</label>
       <input id="pinInicio" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="Seu código">
       <button id="btnProgresso">Ver minha ficha</button>
     </div>
