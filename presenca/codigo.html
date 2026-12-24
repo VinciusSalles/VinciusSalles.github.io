@@ -215,17 +215,26 @@ function acaoFoto_(p) {
     if (linha &gt; 0) sh.getRange(linha, 1, 1, 3).setValues(valores);
     else sh.appendRow(valores[0]);
     limparCache_();
+    try { CacheService.getScriptCache().put('foto:' + pin, foto, FOTO_SEG); } catch (e) {}
   } finally {
     lock.releaseLock();
   }
   return { ok: true };
 }
 
+// Foto guardada na memória rápida por 6 h (abrir a planilha a cada consulta era o mais lento)
+const FOTO_SEG = 21600;
 function fotoDe_(pin) {
+  const chave = 'foto:' + pin;
+  try { const c = CacheService.getScriptCache().get(chave); if (c !== null) return c === '-' ? '' : c; } catch (e) {}
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Fotos');
-  if (!sh || sh.getLastRow() &lt; 2) return '';
-  const achou = sh.getRange(2, 1, sh.getLastRow() - 1, 1).createTextFinder(pin).matchEntireCell(true).findNext();
-  return achou ? String(sh.getRange(achou.getRow(), 2).getValue() || '') : '';
+  let foto = '';
+  if (sh &amp;&amp; sh.getLastRow() &gt;= 2) {
+    const achou = sh.getRange(2, 1, sh.getLastRow() - 1, 1).createTextFinder(pin).matchEntireCell(true).findNext();
+    foto = achou ? String(sh.getRange(achou.getRow(), 2).getValue() || '') : '';
+  }
+  try { CacheService.getScriptCache().put(chave, foto || '-', FOTO_SEG); } catch (e) {}
+  return foto;
 }
 
 /* ---------- Aluno registra presença ---------- */
@@ -358,7 +367,7 @@ function acaoLista_(p) {
     mesNome: MESES[Number(mes.slice(5, 7)) - 1],
     rankingMes: publico_(ranking_(ctx, mes), '', true), rankingGeral: publico_(ranking_(ctx, ''), '', true),
     alunos: alunos,
-    pedidos: pedidosPendentes_(hoje)
+    pedidos: []   // pedido de confirmação foi removido do site; não lê mais a aba Pedidos
   };
 }
 
@@ -619,7 +628,7 @@ function carregarDaPlanilha_() {
     alunos.push({
       linha: i + 1, nome: String(al[i][0] || '').trim() || 'Sem nome', pin: pin,
       aparelho: String(al[i][2] || '').trim(), faixa: String(al[i][3] || '').trim(), grau: int_(al[i][4]),
-      desde: parseData_(al[i][5]), extras: int_(al[i][6]),
+      desde: parseData_(al[i][5]), extras: int_(al[i][6]), id: idPublico_(pin),
       nascimento: parseData_(al[i][7]), sexo: String(al[i][8] || '').trim().toUpperCase().charAt(0),
       peso: num_(al[i][9])
     });
@@ -710,7 +719,7 @@ function ranking_(ctx, prefixoData) {
   });
   const l = ctx.alunos.filter(function (a) { return cont[a.pin]; }).map(function (a) {
     const i = indiceGrad_(ctx.grads, a);
-    return { pin: a.pin, nome: a.nome, treinos: cont[a.pin], faixa: i &gt;= 0 ? ctx.grads[i].faixa : a.faixa };
+    return { pin: a.pin, id: a.id || idPublico_(a.pin), nome: a.nome, treinos: cont[a.pin], faixa: i &gt;= 0 ? ctx.grads[i].faixa : a.faixa };
   });
   l.sort(function (x, y) { return (y.treinos - x.treinos) || x.nome.localeCompare(y.nome); });
   let pos = 0, ant = -1;
@@ -720,7 +729,7 @@ function ranking_(ctx, prefixoData) {
 
 function publico_(lista, pinEu, comPin) {
   return lista.map(function (r) {
-    const o = { pos: r.pos, nome: r.nome, treinos: r.treinos, faixa: r.faixa, id: idPublico_(r.pin) };
+    const o = { pos: r.pos, nome: r.nome, treinos: r.treinos, faixa: r.faixa, id: r.id };
     if (pinEu &amp;&amp; r.pin === pinEu) o.eu = true;
     if (comPin) o.pin = r.pin;   // só na tela do professor
     return o;
@@ -739,7 +748,7 @@ function acaoFichaPublica_(p) {
   if (!id) return { ok: false, erro: 'Aluno não informado.' };
   const ctx = carregar_();
   let a = null;
-  for (let i = 0; i &lt; ctx.alunos.length; i++) if (idPublico_(ctx.alunos[i].pin) === id) { a = ctx.alunos[i]; break; }
+  for (let i = 0; i &lt; ctx.alunos.length; i++) if ((ctx.alunos[i].id || idPublico_(ctx.alunos[i].pin)) === id) { a = ctx.alunos[i]; break; }
   if (!a) return { ok: false, erro: 'Aluno não encontrado.' };
   const f = ficha_(ctx, a), pr = progresso_(ctx, a);
   return {
@@ -870,9 +879,12 @@ function limparCache_() {
 
 /* ===================== Utilitários ===================== */
 
+let segredoMemo_ = null;   // lido uma vez por requisição (ler a cada uso deixava tudo lento)
 function segredo_() {
+  if (segredoMemo_) return segredoMemo_;
   const s = PropertiesService.getScriptProperties().getProperty('SEGREDO');
   if (!s) throw new Error('Rode a função "configurar" antes de usar.');
+  segredoMemo_ = s;
   return s;
 }
 
