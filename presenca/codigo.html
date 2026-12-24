@@ -14,33 +14,34 @@ p{color:#a19f99}.ok{color:#2fb36d;font-weight:700;min-height:24px}</style></head
  * Primeira instalação:
  * 1) Crie uma Planilha Google  →  Extensões  →  Apps Script
  * 2) Apague o que estiver lá e cole este arquivo inteiro
- * 3) Selecione a função &quot;configurar&quot; e clique em Executar (autorize)
+ * 3) Selecione a função "configurar" e clique em Executar (autorize)
  * 4) Implantar → Nova implantação → App da Web
  *      Executar como: Eu   |   Quem pode acessar: Qualquer pessoa
  * 5) Copie a URL que termina em /exec e cole no index.html (API_URL)
  *
  * Já tinha instalado a versão anterior?
- *   Cole este arquivo por cima, rode &quot;configurar&quot; de novo (não apaga nada) e faça
+ *   Cole este arquivo por cima, rode "configurar" de novo (não apaga nada) e faça
  *   Implantar → Gerenciar implantações → lápis → Versão: Nova versão → Implantar.
  */
 
-const TZ = &#x27;America/Sao_Paulo&#x27;;
+const TZ = 'America/Sao_Paulo';
 const JANELA_SEG = 20;      // o QR Code muda a cada 20 segundos
 const JANELAS_ACEITAS = 3;  // um código lido vale por até ~60 s (tempo do GPS responder)
-const MESES = [&#x27;janeiro&#x27;, &#x27;fevereiro&#x27;, &#x27;março&#x27;, &#x27;abril&#x27;, &#x27;maio&#x27;, &#x27;junho&#x27;, &#x27;julho&#x27;,
-               &#x27;agosto&#x27;, &#x27;setembro&#x27;, &#x27;outubro&#x27;, &#x27;novembro&#x27;, &#x27;dezembro&#x27;];
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho',
+               'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 const CONFIG_PADRAO = [
-  [&#x27;SENHA_PROFESSOR&#x27;, &#x27;troque-esta-senha&#x27;, &#x27;Senha da tela do professor. TROQUE!&#x27;],
-  [&#x27;LAT&#x27;, &#x27;&#x27;, &#x27;Latitude da academia (preenchida pelo botão na tela do professor)&#x27;],
-  [&#x27;LNG&#x27;, &#x27;&#x27;, &#x27;Longitude da academia (preenchida pelo botão na tela do professor)&#x27;],
-  [&#x27;RAIO_M&#x27;, &#x27;80&#x27;, &#x27;Distância máxima, em metros, entre o aluno e a academia&#x27;],
-  [&#x27;PRECISAO_MAX_M&#x27;, &#x27;150&#x27;, &#x27;Recusa se o GPS do aluno estiver mais impreciso que isso (metros)&#x27;],
-  [&#x27;DIAS_SEMANA&#x27;, &#x27;&#x27;, &#x27;Dias com aula: 1=seg ... 7=dom. Ex.: 1,2,3,4. Vazio = todos&#x27;],
-  [&#x27;HORA_INICIO&#x27;, &#x27;&#x27;, &#x27;Ex.: 19:40. Vazio = sem limite&#x27;],
-  [&#x27;HORA_FIM&#x27;, &#x27;&#x27;, &#x27;Ex.: 21:15. Vazio = sem limite&#x27;],
-  [&#x27;XP_POR_TREINO&#x27;, &#x27;10&#x27;, &#x27;Quanto de XP cada treino vale na barra do aluno&#x27;],
-  [&#x27;QR_FIXO&#x27;, &#x27;&#x27;, &#x27;Código do QR Code impresso (gerado sozinho; use o botão na tela do professor para trocar)&#x27;]
+  ['SENHA_PROFESSOR', 'troque-esta-senha', 'Senha da tela do professor. TROQUE!'],
+  ['LAT', '', 'Latitude da academia (preenchida pelo botão na tela do professor)'],
+  ['LNG', '', 'Longitude da academia (preenchida pelo botão na tela do professor)'],
+  ['RAIO_M', '80', 'Distância máxima, em metros, entre o aluno e a academia'],
+  ['PRECISAO_MAX_M', '150', 'Recusa se o GPS do aluno estiver mais impreciso que isso (metros)'],
+  ['DIAS_SEMANA', '', 'Dias com aula: 1=seg ... 7=dom. Ex.: 1,2,3,4. Vazio = todos'],
+  ['HORA_INICIO', '', 'Ex.: 19:40. Vazio = sem limite'],
+  ['HORA_FIM', '', 'Ex.: 21:15. Vazio = sem limite'],
+  ['XP_POR_TREINO', '10', 'Quanto de XP cada treino vale na barra do aluno'],
+  ['QR_FIXO', '', 'Código do QR Code impresso (gerado sozinho; use o botão na tela do professor para trocar)'],
+  ['INICIO_CONTAGEM', '', 'Início do ano de treinos (dd/mm/aaaa). A partir desse dia, ranking e graduômetro só contam presenças dessa data em diante. O histórico antigo fica guardado na aba Presencas. Vazio = conta tudo']
 ];
 
 /* ===================== Configuração inicial ===================== */
@@ -48,59 +49,59 @@ const CONFIG_PADRAO = [
 function configurar() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-  const alunos = aba_(ss, &#x27;Alunos&#x27;, [&#x27;Nome&#x27;, &#x27;Código (PIN)&#x27;, &#x27;Aparelho (não mexa — apague só se o aluno trocar de celular)&#x27;,
-    &#x27;Faixa&#x27;, &#x27;Grau&#x27;, &#x27;Data da última graduação (dd/mm/aaaa)&#x27;, &#x27;Treinos extras (de antes do sistema)&#x27;,
-    &#x27;Data de nascimento (dd/mm/aaaa)&#x27;, &#x27;Sexo (M/F)&#x27;, &#x27;Peso com kimono (kg)&#x27;]);
-  alunos.getRange(&#x27;B:C&#x27;).setNumberFormat(&#x27;@&#x27;);
-  alunos.getRange(&#x27;F:F&#x27;).setNumberFormat(&#x27;@&#x27;);
-  alunos.getRange(&#x27;H:I&#x27;).setNumberFormat(&#x27;@&#x27;);
+  const alunos = aba_(ss, 'Alunos', ['Nome', 'Código (PIN)', 'Aparelho (não mexa — apague só se o aluno trocar de celular)',
+    'Faixa', 'Grau', 'Data da última graduação (dd/mm/aaaa)', 'Treinos extras (de antes do sistema)',
+    'Data de nascimento (dd/mm/aaaa)', 'Sexo (M/F)', 'Peso com kimono (kg)']);
+  alunos.getRange('B:C').setNumberFormat('@');
+  alunos.getRange('F:F').setNumberFormat('@');
+  alunos.getRange('H:I').setNumberFormat('@');
   if (alunos.getLastRow() &lt; 2) {
     alunos.getRange(2, 1, 2, 10).setValues([
-      [&#x27;Aluno Exemplo 1&#x27;, &#x27;1111&#x27;, &#x27;&#x27;, &#x27;Branca&#x27;, 0, &#x27;&#x27;, &#x27;&#x27;, &#x27;22/05/1998&#x27;, &#x27;M&#x27;, 79.5],
-      [&#x27;Aluno Exemplo 2&#x27;, &#x27;2222&#x27;, &#x27;&#x27;, &#x27;Azul&#x27;, 2, &#x27;&#x27;, &#x27;&#x27;, &#x27;10/02/1987&#x27;, &#x27;F&#x27;, 61]
+      ['Aluno Exemplo 1', '1111', '', 'Branca', 0, '', '', '22/05/1998', 'M', 79.5],
+      ['Aluno Exemplo 2', '2222', '', 'Azul', 2, '', '', '10/02/1987', 'F', 61]
     ]);
   }
 
-  const grad = aba_(ss, &#x27;Graduacoes&#x27;, [&#x27;Faixa&#x27;, &#x27;Grau&#x27;, &#x27;Treinos desde a graduação anterior&#x27;,
-    &#x27;Meses mínimos desde a graduação anterior (opcional)&#x27;]);
+  const grad = aba_(ss, 'Graduacoes', ['Faixa', 'Grau', 'Treinos desde a graduação anterior',
+    'Meses mínimos desde a graduação anterior (opcional)']);
   if (grad.getLastRow() &lt; 2) aplicarGraduometro();
 
-  const pres = aba_(ss, &#x27;Presencas&#x27;, [&#x27;Data&#x27;, &#x27;Hora&#x27;, &#x27;Nome&#x27;, &#x27;Código&#x27;, &#x27;Distância (m)&#x27;, &#x27;Precisão GPS (m)&#x27;, &#x27;Aparelho&#x27;]);
-  pres.getRange(&#x27;A:D&#x27;).setNumberFormat(&#x27;@&#x27;);
-  pres.getRange(&#x27;G:G&#x27;).setNumberFormat(&#x27;@&#x27;);
+  const pres = aba_(ss, 'Presencas', ['Data', 'Hora', 'Nome', 'Código', 'Distância (m)', 'Precisão GPS (m)', 'Aparelho']);
+  pres.getRange('A:D').setNumberFormat('@');
+  pres.getRange('G:G').setNumberFormat('@');
 
-  const tent = aba_(ss, &#x27;Tentativas recusadas&#x27;, [&#x27;Data/hora&#x27;, &#x27;Código&#x27;, &#x27;Motivo&#x27;, &#x27;Distância (m)&#x27;, &#x27;Precisão GPS (m)&#x27;, &#x27;Aparelho&#x27;]);
-  tent.getRange(&#x27;A:B&#x27;).setNumberFormat(&#x27;@&#x27;);
-  tent.getRange(&#x27;F:F&#x27;).setNumberFormat(&#x27;@&#x27;);
+  const tent = aba_(ss, 'Tentativas recusadas', ['Data/hora', 'Código', 'Motivo', 'Distância (m)', 'Precisão GPS (m)', 'Aparelho']);
+  tent.getRange('A:B').setNumberFormat('@');
+  tent.getRange('F:F').setNumberFormat('@');
 
-  const profs = aba_(ss, &#x27;Professores&#x27;, [&#x27;Nome&#x27;, &#x27;Função&#x27;, &#x27;Faixa&#x27;, &#x27;Grau&#x27;, &#x27;Data da última graduação (dd/mm/aaaa)&#x27;,
-    &#x27;Data de nascimento (dd/mm/aaaa)&#x27;, &#x27;Sexo (M/F)&#x27;, &#x27;Peso com kimono (kg)&#x27;, &#x27;ID (automático, não mexa)&#x27;]);
-  profs.getRange(&#x27;E:F&#x27;).setNumberFormat(&#x27;@&#x27;);
-  profs.getRange(&#x27;I:I&#x27;).setNumberFormat(&#x27;@&#x27;);
+  const profs = aba_(ss, 'Professores', ['Nome', 'Função', 'Faixa', 'Grau', 'Data da última graduação (dd/mm/aaaa)',
+    'Data de nascimento (dd/mm/aaaa)', 'Sexo (M/F)', 'Peso com kimono (kg)', 'ID (automático, não mexa)']);
+  profs.getRange('E:F').setNumberFormat('@');
+  profs.getRange('I:I').setNumberFormat('@');
 
-  const fotos = aba_(ss, &#x27;Fotos&#x27;, [&#x27;Código (PIN)&#x27;, &#x27;Foto 3x4 (não mexa — apague a linha para remover a foto)&#x27;, &#x27;Atualizada em&#x27;]);
-  fotos.getRange(&#x27;A:A&#x27;).setNumberFormat(&#x27;@&#x27;);
-  fotos.getRange(&#x27;C:C&#x27;).setNumberFormat(&#x27;@&#x27;);
+  const fotos = aba_(ss, 'Fotos', ['Código (PIN)', 'Foto 3x4 (não mexa — apague a linha para remover a foto)', 'Atualizada em']);
+  fotos.getRange('A:A').setNumberFormat('@');
+  fotos.getRange('C:C').setNumberFormat('@');
 
-  const ped = aba_(ss, &#x27;Pedidos&#x27;, [&#x27;ID&#x27;, &#x27;Data/hora&#x27;, &#x27;Código&#x27;, &#x27;Nome&#x27;, &#x27;Distância (m)&#x27;, &#x27;Aparelho&#x27;, &#x27;Situação&#x27;, &#x27;Resolvido em&#x27;]);
-  ped.getRange(&#x27;A:C&#x27;).setNumberFormat(&#x27;@&#x27;);
-  ped.getRange(&#x27;F:H&#x27;).setNumberFormat(&#x27;@&#x27;);
+  const ped = aba_(ss, 'Pedidos', ['ID', 'Data/hora', 'Código', 'Nome', 'Distância (m)', 'Aparelho', 'Situação', 'Resolvido em']);
+  ped.getRange('A:C').setNumberFormat('@');
+  ped.getRange('F:H').setNumberFormat('@');
 
-  const hist = aba_(ss, &#x27;Historico de graduacoes&#x27;, [&#x27;Data&#x27;, &#x27;Nome&#x27;, &#x27;Código&#x27;, &#x27;De&#x27;, &#x27;Para&#x27;]);
-  hist.getRange(&#x27;A:C&#x27;).setNumberFormat(&#x27;@&#x27;);
+  const hist = aba_(ss, 'Historico de graduacoes', ['Data', 'Nome', 'Código', 'De', 'Para']);
+  hist.getRange('A:C').setNumberFormat('@');
 
-  const cfg = aba_(ss, &#x27;Config&#x27;, [&#x27;Chave&#x27;, &#x27;Valor&#x27;, &#x27;Explicação&#x27;]);
-  cfg.getRange(&#x27;B:B&#x27;).setNumberFormat(&#x27;@&#x27;);
+  const cfg = aba_(ss, 'Config', ['Chave', 'Valor', 'Explicação']);
+  cfg.getRange('B:B').setNumberFormat('@');
   const chaves = cfg.getDataRange().getValues().map(function (l) { return String(l[0]).trim(); });
   CONFIG_PADRAO.forEach(function (l) { if (chaves.indexOf(l[0]) &lt; 0) cfg.appendRow(l); });
 
-  const linQr = cfg.getDataRange().getValues().findIndex(function (l) { return l[0] === &#x27;QR_FIXO&#x27;; });
+  const linQr = cfg.getDataRange().getValues().findIndex(function (l) { return l[0] === 'QR_FIXO'; });
   if (linQr &gt; 0 &amp;&amp; !String(cfg.getRange(linQr + 1, 2).getValue()).trim()) cfg.getRange(linQr + 1, 2).setValue(novoCodigoQr_());
 
   const props = PropertiesService.getScriptProperties();
-  if (!props.getProperty(&#x27;SEGREDO&#x27;)) props.setProperty(&#x27;SEGREDO&#x27;, Utilities.getUuid() + Utilities.getUuid());
+  if (!props.getProperty('SEGREDO')) props.setProperty('SEGREDO', Utilities.getUuid() + Utilities.getUuid());
   limparCache_();
-  Logger.log(&#x27;Pronto! Troque a senha na aba Config, cadastre os alunos e ajuste a aba Graduacoes.&#x27;);
+  Logger.log('Pronto! Troque a senha na aba Config, cadastre os alunos e ajuste a aba Graduacoes.');
 }
 
 /**
@@ -112,31 +113,31 @@ function configurar() {
  * Cada linha = [faixa, grau, treinos desde a graduação anterior, meses mínimos desde a graduação anterior]
  */
 const GRADUOMETRO = [
-  [&#x27;Branca&#x27;, 0, &#x27;&#x27;, &#x27;&#x27;],
-  [&#x27;Branca&#x27;, 1, 19, 2], [&#x27;Branca&#x27;, 2, 19, 2], [&#x27;Branca&#x27;, 3, 19, 2], [&#x27;Branca&#x27;, 4, 19, 2],
-  [&#x27;Azul&#x27;, 0, 20, 2],
-  [&#x27;Azul&#x27;, 1, 40, 5], [&#x27;Azul&#x27;, 2, 40, 5], [&#x27;Azul&#x27;, 3, 40, 5], [&#x27;Azul&#x27;, 4, 40, 5],
-  [&#x27;Roxa&#x27;, 0, 32, 4],
-  [&#x27;Roxa&#x27;, 1, 32, 4], [&#x27;Roxa&#x27;, 2, 32, 4], [&#x27;Roxa&#x27;, 3, 32, 4], [&#x27;Roxa&#x27;, 4, 24, 3],
-  [&#x27;Marrom&#x27;, 0, 24, 3],
-  [&#x27;Marrom&#x27;, 1, 24, 3], [&#x27;Marrom&#x27;, 2, 24, 3], [&#x27;Marrom&#x27;, 3, 16, 2], [&#x27;Marrom&#x27;, 4, 16, 2],
-  [&#x27;Preta&#x27;, 0, 16, 2]
+  ['Branca', 0, '', ''],
+  ['Branca', 1, 19, 2], ['Branca', 2, 19, 2], ['Branca', 3, 19, 2], ['Branca', 4, 19, 2],
+  ['Azul', 0, 20, 2],
+  ['Azul', 1, 40, 5], ['Azul', 2, 40, 5], ['Azul', 3, 40, 5], ['Azul', 4, 40, 5],
+  ['Roxa', 0, 32, 4],
+  ['Roxa', 1, 32, 4], ['Roxa', 2, 32, 4], ['Roxa', 3, 32, 4], ['Roxa', 4, 24, 3],
+  ['Marrom', 0, 24, 3],
+  ['Marrom', 1, 24, 3], ['Marrom', 2, 24, 3], ['Marrom', 3, 16, 2], ['Marrom', 4, 16, 2],
+  ['Preta', 0, 16, 2]
 ];
 
 // Rode esta função para (re)escrever a aba Graduacoes com a tabela do graduômetro.
 function aplicarGraduometro() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sh = aba_(ss, &#x27;Graduacoes&#x27;, [&#x27;Faixa&#x27;, &#x27;Grau&#x27;, &#x27;Treinos desde a graduação anterior&#x27;,
-    &#x27;Meses mínimos desde a graduação anterior (opcional)&#x27;]);
+  const sh = aba_(ss, 'Graduacoes', ['Faixa', 'Grau', 'Treinos desde a graduação anterior',
+    'Meses mínimos desde a graduação anterior (opcional)']);
   const ultima = sh.getLastRow();
   if (ultima &gt; 1) sh.getRange(2, 1, ultima - 1, 4).clearContent();
   sh.getRange(2, 1, GRADUOMETRO.length, 4).setValues(GRADUOMETRO);
-  sh.getRange(&#x27;F1&#x27;).setValue(&#x27;Graduômetro: tempos mínimos da IBJJF adaptados para 2 a 3 treinos por semana (1 mês = 8 treinos). A ordem das linhas é a ordem das graduações.&#x27;);
+  sh.getRange('F1').setValue('Graduômetro: tempos mínimos da IBJJF adaptados para 2 a 3 treinos por semana (1 mês = 8 treinos). A ordem das linhas é a ordem das graduações.');
 }
 
 function aba_(ss, nome, cabecalho) {
   const sh = ss.getSheetByName(nome) || ss.insertSheet(nome);
-  sh.getRange(1, 1, 1, cabecalho.length).setValues([cabecalho]).setFontWeight(&#x27;bold&#x27;);
+  sh.getRange(1, 1, 1, cabecalho.length).setValues([cabecalho]).setFontWeight('bold');
   sh.setFrozenRows(1);
   return sh;
 }
@@ -148,22 +149,22 @@ function doGet(e) {
   let out;
   try {
     switch (p.acao) {
-      case &#x27;presenca&#x27;:  out = acaoPresenca_(p); break;
-      case &#x27;progresso&#x27;: out = acaoProgresso_(p); break;
-      case &#x27;token&#x27;:     out = acaoToken_(p); break;
-      case &#x27;lista&#x27;:     out = acaoLista_(p); break;
-      case &#x27;local&#x27;:     out = acaoLocal_(p); break;
-      case &#x27;graduar&#x27;:   out = acaoGraduar_(p); break;
-      case &#x27;fichaProf&#x27;: out = acaoFichaProf_(p); break;
-      case &#x27;presencaManual&#x27;: out = acaoPresencaManual_(p); break;
-      case &#x27;liberarCelular&#x27;: out = acaoLiberarCelular_(p); break;
-      case &#x27;qrFixo&#x27;:         out = acaoQrFixo_(p); break;
-      case &#x27;pedir&#x27;:          out = acaoPedir_(p); break;
-      case &#x27;statusPedido&#x27;:   out = acaoStatusPedido_(p); break;
-      case &#x27;resolverPedido&#x27;: out = acaoResolverPedido_(p); break;
-      case &#x27;professores&#x27;: out = acaoProfessores_(p); break;
-      case &#x27;ping&#x27;:      out = { ok: true }; break;
-      default:          out = { ok: false, erro: &#x27;Ação inválida.&#x27; };
+      case 'presenca':  out = acaoPresenca_(p); break;
+      case 'progresso': out = acaoProgresso_(p); break;
+      case 'token':     out = acaoToken_(p); break;
+      case 'lista':     out = acaoLista_(p); break;
+      case 'local':     out = acaoLocal_(p); break;
+      case 'graduar':   out = acaoGraduar_(p); break;
+      case 'fichaProf': out = acaoFichaProf_(p); break;
+      case 'presencaManual': out = acaoPresencaManual_(p); break;
+      case 'liberarCelular': out = acaoLiberarCelular_(p); break;
+      case 'qrFixo':         out = acaoQrFixo_(p); break;
+      case 'pedir':          out = acaoPedir_(p); break;
+      case 'statusPedido':   out = acaoStatusPedido_(p); break;
+      case 'resolverPedido': out = acaoResolverPedido_(p); break;
+      case 'professores': out = acaoProfessores_(p); break;
+      case 'ping':      out = { ok: true }; break;
+      default:          out = { ok: false, erro: 'Ação inválida.' };
     }
   } catch (err) {
     out = { ok: false, erro: (err &amp;&amp; err.message) ? err.message : String(err) };
@@ -176,9 +177,9 @@ function doGet(e) {
 function doPost(e) {
   let out;
   try {
-    const p = JSON.parse((e &amp;&amp; e.postData &amp;&amp; e.postData.contents) || &#x27;{}&#x27;);
-    if (p.acao === &#x27;foto&#x27;) out = acaoFoto_(p);
-    else out = { ok: false, erro: &#x27;Ação inválida.&#x27; };
+    const p = JSON.parse((e &amp;&amp; e.postData &amp;&amp; e.postData.contents) || '{}');
+    if (p.acao === 'foto') out = acaoFoto_(p);
+    else out = { ok: false, erro: 'Ação inválida.' };
   } catch (err) {
     out = { ok: false, erro: (err &amp;&amp; err.message) ? err.message : String(err) };
   }
@@ -186,30 +187,30 @@ function doPost(e) {
 }
 
 function acaoFoto_(p) {
-  const pin = String(p.pin || &#x27;&#x27;).trim();
-  const foto = String(p.foto || &#x27;&#x27;);
-  if (!/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(foto)) throw new Error(&#x27;Formato de foto inválido.&#x27;);
-  if (foto.length &gt; 48000) throw new Error(&#x27;Foto grande demais.&#x27;);
+  const pin = String(p.pin || '').trim();
+  const foto = String(p.foto || '');
+  if (!/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(foto)) throw new Error('Formato de foto inválido.');
+  if (foto.length &gt; 48000) throw new Error('Foto grande demais.');
   const ctx = carregar_();
-  const professor = !!p.senha &amp;&amp; String(p.senha) === String(ctx.cfg.SENHA_PROFESSOR || &#x27;&#x27;);
+  const professor = !!p.senha &amp;&amp; String(p.senha) === String(ctx.cfg.SENHA_PROFESSOR || '');
   const ehFotoDeProfessor = /^P\d+$/.test(pin);
-  if (ehFotoDeProfessor &amp;&amp; !professor) throw new Error(&#x27;Só o professor pode enviar foto de professor.&#x27;);
+  if (ehFotoDeProfessor &amp;&amp; !professor) throw new Error('Só o professor pode enviar foto de professor.');
   const a = ehFotoDeProfessor ? null : acharAluno_(ctx, pin);
-  if (ehFotoDeProfessor &amp;&amp; !lerProfessores_().some(function (x) { return x.id === pin; })) throw new Error(&#x27;Professor não encontrado.&#x27;);
-  if (!ehFotoDeProfessor &amp;&amp; !a) throw new Error(&#x27;Código de aluno não encontrado.&#x27;);
+  if (ehFotoDeProfessor &amp;&amp; !lerProfessores_().some(function (x) { return x.id === pin; })) throw new Error('Professor não encontrado.');
+  if (!ehFotoDeProfessor &amp;&amp; !a) throw new Error('Código de aluno não encontrado.');
   if (!professor) {
-    const ap = String(p.aparelho || &#x27;&#x27;).trim();
-    if (!a.aparelho) throw new Error(&#x27;Registre uma presença primeiro para poder enviar sua foto.&#x27;);
-    if (a.aparelho !== ap) throw new Error(&#x27;Este código está ligado a outro celular.&#x27;);
+    const ap = String(p.aparelho || '').trim();
+    if (!a.aparelho) throw new Error('Registre uma presença primeiro para poder enviar sua foto.');
+    if (a.aparelho !== ap) throw new Error('Este código está ligado a outro celular.');
   }
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const sh = planilha_(&#x27;Fotos&#x27;);
+    const sh = planilha_('Fotos');
     const dados = sh.getDataRange().getValues();
     let linha = -1;
     for (let i = 1; i &lt; dados.length; i++) if (String(dados[i][0]).trim() === pin) { linha = i + 1; break; }
-    const valores = [[pin, foto, agora_(&#x27;dd/MM/yyyy HH:mm&#x27;)]];
+    const valores = [[pin, foto, agora_('dd/MM/yyyy HH:mm')]];
     if (linha &gt; 0) sh.getRange(linha, 1, 1, 3).setValues(valores);
     else sh.appendRow(valores[0]);
     limparCache_();
@@ -220,10 +221,10 @@ function acaoFoto_(p) {
 }
 
 function fotoDe_(pin) {
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(&#x27;Fotos&#x27;);
-  if (!sh || sh.getLastRow() &lt; 2) return &#x27;&#x27;;
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Fotos');
+  if (!sh || sh.getLastRow() &lt; 2) return '';
   const achou = sh.getRange(2, 1, sh.getLastRow() - 1, 1).createTextFinder(pin).matchEntireCell(true).findNext();
-  return achou ? String(sh.getRange(achou.getRow(), 2).getValue() || &#x27;&#x27;) : &#x27;&#x27;;
+  return achou ? String(sh.getRange(achou.getRow(), 2).getValue() || '') : '';
 }
 
 /* ---------- Aluno registra presença ---------- */
@@ -244,53 +245,53 @@ function registrarPresenca_(p) {
   lock.waitLock(30000);
   try {
     const cfg = lerConfig_();
-    const pin = String(p.pin || &#x27;&#x27;).trim();
-    const ap = String(p.aparelho || &#x27;&#x27;).trim();
+    const pin = String(p.pin || '').trim();
+    const ap = String(p.aparelho || '').trim();
     const lat = Number(p.lat), lng = Number(p.lng), prec = Math.round(Number(p.prec));
-    let dist = &#x27;&#x27;;
+    let dist = '';
 
     const recusa = function (motivo) {
-      planilha_(&#x27;Tentativas recusadas&#x27;).appendRow([agora_(&#x27;yyyy-MM-dd HH:mm:ss&#x27;), pin, motivo, dist, isFinite(prec) ? prec : &#x27;&#x27;, ap]);
+      planilha_('Tentativas recusadas').appendRow([agora_('yyyy-MM-dd HH:mm:ss'), pin, motivo, dist, isFinite(prec) ? prec : '', ap]);
       return { ok: false, erro: motivo };
     };
 
-    if (!pin) return { ok: false, erro: &#x27;Digite o seu código.&#x27; };
-    if (ap.length &lt; 10) return recusa(&#x27;Celular não identificado. Abra o link no navegador normal (Chrome/Safari).&#x27;);
-    if (!tokenValido_(String(p.t || &#x27;&#x27;))) return recusa(&#x27;QR Code vencido. Leia o código na tela de novo.&#x27;);
-    if (!dentroDoHorario_(cfg)) return recusa(&#x27;Fora do horário da aula.&#x27;);
-    if (!cfg.LAT || !cfg.LNG) return { ok: false, erro: &#x27;O professor ainda não definiu o local da aula.&#x27; };
-    if (!isFinite(lat) || !isFinite(lng) || !isFinite(prec)) return recusa(&#x27;Localização não recebida.&#x27;);
+    if (!pin) return { ok: false, erro: 'Digite o seu código.' };
+    if (ap.length &lt; 10) return recusa('Celular não identificado. Abra o link no navegador normal (Chrome/Safari).');
+    if (!tokenValido_(String(p.t || ''))) return recusa('QR Code vencido. Leia o código na tela de novo.');
+    if (!dentroDoHorario_(cfg)) return recusa('Fora do horário da aula.');
+    if (!cfg.LAT || !cfg.LNG) return { ok: false, erro: 'O professor ainda não definiu o local da aula.' };
+    if (!isFinite(lat) || !isFinite(lng) || !isFinite(prec)) return recusa('Localização não recebida.');
 
     dist = Math.round(distanciaM_(lat, lng, Number(cfg.LAT), Number(cfg.LNG)));
     if (prec &gt; Number(cfg.PRECISAO_MAX_M || 150)) {
-      return recusa(&#x27;GPS impreciso (±&#x27; + prec + &#x27; m). Ative a &quot;localização precisa&quot;, chegue perto de uma janela e tente de novo.&#x27;);
+      return recusa('GPS impreciso (±' + prec + ' m). Ative a "localização precisa", chegue perto de uma janela e tente de novo.');
     }
-    if (dist &gt; Number(cfg.RAIO_M || 80)) return recusa(&#x27;Você está a &#x27; + dist + &#x27; m do local da aula.&#x27;);
+    if (dist &gt; Number(cfg.RAIO_M || 80)) return recusa('Você está a ' + dist + ' m do local da aula.');
 
     // Aluno e celular
-    const shA = planilha_(&#x27;Alunos&#x27;);
+    const shA = planilha_('Alunos');
     const dados = shA.getDataRange().getValues();
     let linha = -1;
     for (let i = 1; i &lt; dados.length; i++) {
       if (String(dados[i][1]).trim() === pin) { linha = i; break; }
     }
-    if (linha &lt; 0) return recusa(&#x27;Código de aluno não encontrado.&#x27;);
+    if (linha &lt; 0) return recusa('Código de aluno não encontrado.');
     const nome = String(dados[linha][0]);
-    const apSalvo = String(dados[linha][2] || &#x27;&#x27;).trim();
+    const apSalvo = String(dados[linha][2] || '').trim();
 
     if (apSalvo &amp;&amp; apSalvo !== ap) {
-      return recusa(&#x27;Seu código está ligado a outro celular. Fale com o professor.&#x27;);
+      return recusa('Seu código está ligado a outro celular. Fale com o professor.');
     }
     for (let i = 1; i &lt; dados.length; i++) {
-      if (i !== linha &amp;&amp; String(dados[i][2] || &#x27;&#x27;).trim() === ap) {
-        return recusa(&#x27;Este celular já pertence a outro aluno (&#x27; + String(dados[i][0]) + &#x27;).&#x27;);
+      if (i !== linha &amp;&amp; String(dados[i][2] || '').trim() === ap) {
+        return recusa('Este celular já pertence a outro aluno (' + String(dados[i][0]) + ').');
       }
     }
     if (!apSalvo) { shA.getRange(linha + 1, 3).setValue(ap); limparCache_(); }
 
     // Já registrou hoje?
-    const hoje = agora_(&#x27;yyyy-MM-dd&#x27;);
-    const shP = planilha_(&#x27;Presencas&#x27;);
+    const hoje = agora_('yyyy-MM-dd');
+    const shP = planilha_('Presencas');
     const pres = shP.getDataRange().getValues();
     for (let i = 1; i &lt; pres.length; i++) {
       if (fmtData_(pres[i][0]) === hoje &amp;&amp; String(pres[i][3]).trim() === pin) {
@@ -298,7 +299,7 @@ function registrarPresenca_(p) {
       }
     }
 
-    const hora = agora_(&#x27;HH:mm&#x27;);
+    const hora = agora_('HH:mm');
     shP.appendRow([hoje, hora, nome, pin, dist, prec, ap]);
     limparCache_();
     return { ok: true, nome: nome, hora: hora, pin: pin };
@@ -310,11 +311,11 @@ function registrarPresenca_(p) {
 /* ---------- Aluno vê o próprio progresso ---------- */
 
 function acaoProgresso_(p) {
-  const pin = String(p.pin || &#x27;&#x27;).trim();
-  if (!pin) return { ok: false, erro: &#x27;Digite o seu código.&#x27; };
+  const pin = String(p.pin || '').trim();
+  if (!pin) return { ok: false, erro: 'Digite o seu código.' };
   const ctx = carregar_();
   const a = acharAluno_(ctx, pin);
-  if (!a) return { ok: false, erro: &#x27;Código de aluno não encontrado.&#x27; };
+  if (!a) return { ok: false, erro: 'Código de aluno não encontrado.' };
   // Ver a ficha é liberado em qualquer aparelho; a trava do celular vale para presença e foto
   return Object.assign({ ok: true }, painelAluno_(ctx, a));
 }
@@ -322,8 +323,8 @@ function acaoProgresso_(p) {
 /* ---------- Professor ---------- */
 
 function exigeSenha_(p) {
-  const senha = String(lerConfig_().SENHA_PROFESSOR || &#x27;&#x27;);
-  if (!senha || String(p.senha || &#x27;&#x27;) !== senha) throw new Error(&#x27;Senha do professor incorreta.&#x27;);
+  const senha = String(lerConfig_().SENHA_PROFESSOR || '');
+  if (!senha || String(p.senha || '') !== senha) throw new Error('Senha do professor incorreta.');
 }
 
 function acaoToken_(p) {
@@ -339,7 +340,7 @@ function acaoLista_(p) {
   const hoje = ctx.hoje, mes = hoje.slice(0, 7);
   const lista = ctx.pres.filter(function (x) { return x.data === hoje; })
     .map(function (x) { return { nome: x.nome, hora: x.hora, dist: x.dist }; });
-  const shT = planilha_(&#x27;Tentativas recusadas&#x27;), ultT = shT.getLastRow();
+  const shT = planilha_('Tentativas recusadas'), ultT = shT.getLastRow();
   let recusadas = 0;
   if (ultT &gt; 1) {
     const qtd = Math.min(ultT - 1, 500);
@@ -354,7 +355,7 @@ function acaoLista_(p) {
     ok: true, hoje: hoje, lista: lista, recusadas: recusadas, totalAlunos: ctx.alunos.length,
     localDefinido: !!ctx.cfg.LAT &amp;&amp; !!ctx.cfg.LNG, raio: Number(ctx.cfg.RAIO_M || 80),
     mesNome: MESES[Number(mes.slice(5, 7)) - 1],
-    rankingMes: publico_(ranking_(ctx, mes)), rankingGeral: publico_(ranking_(ctx, &#x27;&#x27;)),
+    rankingMes: publico_(ranking_(ctx, mes)), rankingGeral: publico_(ranking_(ctx, '')),
     alunos: alunos,
     pedidos: pedidosPendentes_(hoje)
   };
@@ -363,12 +364,12 @@ function acaoLista_(p) {
 function acaoLocal_(p) {
   exigeSenha_(p);
   const lat = Number(p.lat), lng = Number(p.lng), prec = Math.round(Number(p.prec));
-  if (!isFinite(lat) || !isFinite(lng)) throw new Error(&#x27;Localização inválida.&#x27;);
-  const sh = planilha_(&#x27;Config&#x27;);
+  if (!isFinite(lat) || !isFinite(lng)) throw new Error('Localização inválida.');
+  const sh = planilha_('Config');
   const dados = sh.getDataRange().getValues();
   for (let i = 1; i &lt; dados.length; i++) {
-    if (dados[i][0] === &#x27;LAT&#x27;) sh.getRange(i + 1, 2).setValue(String(lat));
-    if (dados[i][0] === &#x27;LNG&#x27;) sh.getRange(i + 1, 2).setValue(String(lng));
+    if (dados[i][0] === 'LAT') sh.getRange(i + 1, 2).setValue(String(lat));
+    if (dados[i][0] === 'LNG') sh.getRange(i + 1, 2).setValue(String(lng));
   }
   limparCache_();
   return { ok: true, prec: prec };
@@ -381,13 +382,13 @@ function acaoPresencaManual_(p) {
   lock.waitLock(30000);
   try {
     const ctx = carregarDaPlanilha_();
-    const a = acharAluno_(ctx, String(p.pin || &#x27;&#x27;).trim());
-    if (!a) throw new Error(&#x27;Aluno não encontrado.&#x27;);
-    const hoje = agora_(&#x27;yyyy-MM-dd&#x27;);
+    const a = acharAluno_(ctx, String(p.pin || '').trim());
+    if (!a) throw new Error('Aluno não encontrado.');
+    const hoje = agora_('yyyy-MM-dd');
     const ja = ctx.pres.find(function (x) { return x.pin === a.pin &amp;&amp; x.data === hoje; });
     if (ja) return { ok: true, nome: a.nome, hora: ja.hora, repetido: true };
-    const hora = agora_(&#x27;HH:mm&#x27;);
-    planilha_(&#x27;Presencas&#x27;).appendRow([hoje, hora, a.nome, a.pin, &#x27;professor&#x27;, &#x27;&#x27;, &#x27;marcada pelo professor&#x27;]);
+    const hora = agora_('HH:mm');
+    planilha_('Presencas').appendRow([hoje, hora, a.nome, a.pin, 'professor', '', 'marcada pelo professor']);
     limparCache_();
     return { ok: true, nome: a.nome, hora: hora };
   } finally {
@@ -403,52 +404,52 @@ function acaoPedir_(p) {
   try {
     const cfg = lerConfig_();
     const ctx = carregarDaPlanilha_();
-    const pin = String(p.pin || &#x27;&#x27;).trim(), ap = String(p.aparelho || &#x27;&#x27;).trim();
-    if (!pin) return { ok: false, erro: &#x27;Digite o seu código.&#x27; };
+    const pin = String(p.pin || '').trim(), ap = String(p.aparelho || '').trim();
+    if (!pin) return { ok: false, erro: 'Digite o seu código.' };
     const a = acharAluno_(ctx, pin);
-    if (!a) return { ok: false, erro: &#x27;Código de aluno não encontrado.&#x27; };
-    if (a.aparelho &amp;&amp; a.aparelho !== ap) return { ok: false, erro: &#x27;Seu código está ligado a outro celular. Fale com o professor.&#x27; };
-    if (!dentroDoHorario_(cfg)) return { ok: false, erro: &#x27;Fora do horário da aula.&#x27; };
+    if (!a) return { ok: false, erro: 'Código de aluno não encontrado.' };
+    if (a.aparelho &amp;&amp; a.aparelho !== ap) return { ok: false, erro: 'Seu código está ligado a outro celular. Fale com o professor.' };
+    if (!dentroDoHorario_(cfg)) return { ok: false, erro: 'Fora do horário da aula.' };
     const hoje = ctx.hoje;
     const ja = ctx.pres.find(function (x) { return x.pin === pin &amp;&amp; x.data === hoje; });
-    if (ja) return { ok: true, status: &#x27;confirmado&#x27;, repetido: true, hora: ja.hora, nome: a.nome };
-    const sh = planilha_(&#x27;Pedidos&#x27;);
+    if (ja) return { ok: true, status: 'confirmado', repetido: true, hora: ja.hora, nome: a.nome };
+    const sh = planilha_('Pedidos');
     const dados = sh.getDataRange().getValues();
     for (let i = dados.length - 1; i &gt;= 1; i--) {
-      if (String(dados[i][2]) === pin &amp;&amp; String(dados[i][1]).slice(0, 10) === hoje &amp;&amp; dados[i][6] === &#x27;pendente&#x27;) {
-        return { ok: true, id: String(dados[i][0]), status: &#x27;pendente&#x27;, nome: a.nome };
+      if (String(dados[i][2]) === pin &amp;&amp; String(dados[i][1]).slice(0, 10) === hoje &amp;&amp; dados[i][6] === 'pendente') {
+        return { ok: true, id: String(dados[i][0]), status: 'pendente', nome: a.nome };
       }
     }
-    let dist = &#x27;&#x27;;
+    let dist = '';
     const lat = Number(p.lat), lng = Number(p.lng);
-    if (p.lat !== undefined &amp;&amp; p.lat !== &#x27;&#x27; &amp;&amp; isFinite(lat) &amp;&amp; isFinite(lng) &amp;&amp; cfg.LAT &amp;&amp; cfg.LNG) {
+    if (p.lat !== undefined &amp;&amp; p.lat !== '' &amp;&amp; isFinite(lat) &amp;&amp; isFinite(lng) &amp;&amp; cfg.LAT &amp;&amp; cfg.LNG) {
       dist = Math.round(distanciaM_(lat, lng, Number(cfg.LAT), Number(cfg.LNG)));
     }
     const id = Utilities.getUuid().slice(0, 8);
-    sh.appendRow([id, agora_(&#x27;yyyy-MM-dd HH:mm&#x27;), pin, a.nome, dist, ap, &#x27;pendente&#x27;, &#x27;&#x27;]);
-    return { ok: true, id: id, status: &#x27;pendente&#x27;, nome: a.nome };
+    sh.appendRow([id, agora_('yyyy-MM-dd HH:mm'), pin, a.nome, dist, ap, 'pendente', '']);
+    return { ok: true, id: id, status: 'pendente', nome: a.nome };
   } finally {
     lock.releaseLock();
   }
 }
 
 function pedidoPorId_(id) {
-  const sh = planilha_(&#x27;Pedidos&#x27;);
+  const sh = planilha_('Pedidos');
   const dados = sh.getDataRange().getValues();
   for (let i = 1; i &lt; dados.length; i++) if (String(dados[i][0]) === id) return { sh: sh, linha: i + 1, d: dados[i] };
   return null;
 }
 
 function acaoStatusPedido_(p) {
-  const r = pedidoPorId_(String(p.id || &#x27;&#x27;));
-  if (!r || String(r.d[2]) !== String(p.pin || &#x27;&#x27;).trim()) return { ok: false, erro: &#x27;Pedido não encontrado.&#x27; };
+  const r = pedidoPorId_(String(p.id || ''));
+  if (!r || String(r.d[2]) !== String(p.pin || '').trim()) return { ok: false, erro: 'Pedido não encontrado.' };
   const status = String(r.d[6]);
   const out = { ok: true, status: status, nome: String(r.d[3]) };
-  if (status === &#x27;confirmado&#x27;) {
+  if (status === 'confirmado') {
     const ctx = carregar_();
     const a = acharAluno_(ctx, String(r.d[2]));
     const pr = ctx.pres.find(function (x) { return a &amp;&amp; x.pin === a.pin &amp;&amp; x.data === ctx.hoje; });
-    out.hora = pr ? pr.hora : &#x27;&#x27;;
+    out.hora = pr ? pr.hora : '';
     if (a) Object.assign(out, painelAluno_(ctx, a));
   }
   return out;
@@ -459,36 +460,36 @@ function acaoResolverPedido_(p) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const r = pedidoPorId_(String(p.id || &#x27;&#x27;));
-    if (!r) throw new Error(&#x27;Pedido não encontrado.&#x27;);
-    if (r.d[6] !== &#x27;pendente&#x27;) return { ok: true, status: String(r.d[6]), nome: String(r.d[3]) };
-    const aceitar = String(p.aceitar) === &#x27;1&#x27;;
+    const r = pedidoPorId_(String(p.id || ''));
+    if (!r) throw new Error('Pedido não encontrado.');
+    if (r.d[6] !== 'pendente') return { ok: true, status: String(r.d[6]), nome: String(r.d[3]) };
+    const aceitar = String(p.aceitar) === '1';
     if (aceitar) {
       const ctx = carregarDaPlanilha_();
       const a = acharAluno_(ctx, String(r.d[2]));
-      if (!a) throw new Error(&#x27;Aluno não encontrado.&#x27;);
+      if (!a) throw new Error('Aluno não encontrado.');
       const ja = ctx.pres.find(function (x) { return x.pin === a.pin &amp;&amp; x.data === ctx.hoje; });
-      if (!ja) planilha_(&#x27;Presencas&#x27;).appendRow([ctx.hoje, agora_(&#x27;HH:mm&#x27;), a.nome, a.pin, r.d[4] === &#x27;&#x27; ? &#x27;professor&#x27; : r.d[4], &#x27;&#x27;, &#x27;confirmada pelo professor&#x27;]);
-      const ap = String(r.d[5] || &#x27;&#x27;).trim();
+      if (!ja) planilha_('Presencas').appendRow([ctx.hoje, agora_('HH:mm'), a.nome, a.pin, r.d[4] === '' ? 'professor' : r.d[4], '', 'confirmada pelo professor']);
+      const ap = String(r.d[5] || '').trim();
       if (!a.aparelho &amp;&amp; ap.length &gt;= 10) {
         const usado = ctx.alunos.some(function (x) { return x.pin !== a.pin &amp;&amp; x.aparelho === ap; });
-        if (!usado) planilha_(&#x27;Alunos&#x27;).getRange(a.linha, 3).setValue(ap);
+        if (!usado) planilha_('Alunos').getRange(a.linha, 3).setValue(ap);
       }
     }
-    r.sh.getRange(r.linha, 7, 1, 2).setValues([[aceitar ? &#x27;confirmado&#x27; : &#x27;recusado&#x27;, agora_(&#x27;dd/MM/yyyy HH:mm&#x27;)]]);
+    r.sh.getRange(r.linha, 7, 1, 2).setValues([[aceitar ? 'confirmado' : 'recusado', agora_('dd/MM/yyyy HH:mm')]]);
     limparCache_();
-    return { ok: true, status: aceitar ? &#x27;confirmado&#x27; : &#x27;recusado&#x27;, nome: String(r.d[3]) };
+    return { ok: true, status: aceitar ? 'confirmado' : 'recusado', nome: String(r.d[3]) };
   } finally {
     lock.releaseLock();
   }
 }
 
 function pedidosPendentes_(hoje) {
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(&#x27;Pedidos&#x27;);
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Pedidos');
   if (!sh) return [];
   const dados = sh.getDataRange().getValues(), out = [];
   for (let i = 1; i &lt; dados.length; i++) {
-    if (dados[i][6] === &#x27;pendente&#x27; &amp;&amp; String(dados[i][1]).slice(0, 10) === hoje) {
+    if (dados[i][6] === 'pendente' &amp;&amp; String(dados[i][1]).slice(0, 10) === hoje) {
       out.push({ id: String(dados[i][0]), nome: String(dados[i][3]), hora: String(dados[i][1]).slice(11, 16), dist: dados[i][4] });
     }
   }
@@ -499,9 +500,9 @@ function pedidosPendentes_(hoje) {
 function acaoLiberarCelular_(p) {
   exigeSenha_(p);
   const ctx = carregarDaPlanilha_();
-  const a = acharAluno_(ctx, String(p.pin || &#x27;&#x27;).trim());
-  if (!a) throw new Error(&#x27;Aluno não encontrado.&#x27;);
-  planilha_(&#x27;Alunos&#x27;).getRange(a.linha, 3).setValue(&#x27;&#x27;);
+  const a = acharAluno_(ctx, String(p.pin || '').trim());
+  if (!a) throw new Error('Aluno não encontrado.');
+  planilha_('Alunos').getRange(a.linha, 3).setValue('');
   limparCache_();
   return { ok: true, nome: a.nome, tinha: !!a.aparelho };
 }
@@ -509,34 +510,34 @@ function acaoLiberarCelular_(p) {
 // Professores da equipe: aparecem para os alunos (sem data de nascimento e sem peso exato).
 // Cada um ganha um ID (P01, P02...) só para guardar a foto; professor não marca presença.
 function lerProfessores_() {
-  let lista = cacheLer_(&#x27;prof&#x27;);
+  let lista = cacheLer_('prof');
   if (lista) return lista;
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(&#x27;Professores&#x27;);
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Professores');
   const dados = sh ? sh.getDataRange().getValues() : [];
-  const hoje = agora_(&#x27;yyyy-MM-dd&#x27;);
+  const hoje = agora_('yyyy-MM-dd');
   let maior = 0;
-  for (let i = 1; i &lt; dados.length; i++) { const m = String(dados[i][8] || &#x27;&#x27;).match(/^P(\d+)$/); if (m) maior = Math.max(maior, Number(m[1])); }
+  for (let i = 1; i &lt; dados.length; i++) { const m = String(dados[i][8] || '').match(/^P(\d+)$/); if (m) maior = Math.max(maior, Number(m[1])); }
   lista = [];
   for (let i = 1; i &lt; dados.length; i++) {
-    const nome = String(dados[i][0] || &#x27;&#x27;).trim();
+    const nome = String(dados[i][0] || '').trim();
     if (!nome) continue;
-    let id = String(dados[i][8] || &#x27;&#x27;).trim();
-    if (!/^P\d+$/.test(id)) { id = &#x27;P&#x27; + (&#x27;0&#x27; + (++maior)).slice(-2); sh.getRange(i + 1, 9).setValue(id); }
-    const faixa = String(dados[i][2] || &#x27;&#x27;).trim(), grau = int_(dados[i][3]);
-    const a = { nascimento: parseData_(dados[i][5]), sexo: String(dados[i][6] || &#x27;&#x27;).trim().toUpperCase().charAt(0), peso: num_(dados[i][7]) };
+    let id = String(dados[i][8] || '').trim();
+    if (!/^P\d+$/.test(id)) { id = 'P' + ('0' + (++maior)).slice(-2); sh.getRange(i + 1, 9).setValue(id); }
+    const faixa = String(dados[i][2] || '').trim(), grau = int_(dados[i][3]);
+    const a = { nascimento: parseData_(dados[i][5]), sexo: String(dados[i][6] || '').trim().toUpperCase().charAt(0), peso: num_(dados[i][7]) };
     const f = ficha_({ hoje: hoje }, a);
-    lista.push({ id: id, nome: nome, funcao: String(dados[i][1] || &#x27;&#x27;).trim() || &#x27;Professor&#x27;, faixa: faixa, grau: grau,
-                 graduacao: faixa ? nomeGrad_(faixa, grau) : &#x27;&#x27;, desde: parseData_(dados[i][4]),
+    lista.push({ id: id, nome: nome, funcao: String(dados[i][1] || '').trim() || 'Professor', faixa: faixa, grau: grau,
+                 graduacao: faixa ? nomeGrad_(faixa, grau) : '', desde: parseData_(dados[i][4]),
                  idade: f.idade, categoriaIdade: f.categoriaIdade, categoriaPeso: f.categoriaPeso, sexo: f.sexo,
                  nascimento: f.nascimento, peso: f.peso, faixaPeso: f.faixaPeso, foto: fotoDe_(id) });
   }
-  cacheGravar_(&#x27;prof&#x27;, lista);
+  cacheGravar_('prof', lista);
   return lista;
 }
 
 function acaoProfessores_(p) {
   const lista = lerProfessores_();
-  const ehProf = !!p.senha &amp;&amp; String(p.senha) === String(lerConfig_().SENHA_PROFESSOR || &#x27;&#x27;);
+  const ehProf = !!p.senha &amp;&amp; String(p.senha) === String(lerConfig_().SENHA_PROFESSOR || '');
   return { ok: true, professores: lista.map(function (x) {
     if (ehProf) return x;
     const o = Object.assign({}, x); delete o.nascimento; delete o.peso; delete o.faixaPeso; delete o.desde; return o;
@@ -546,23 +547,23 @@ function acaoProfessores_(p) {
 // QR Code impresso: devolve o código fixo (e gera um novo se o professor pedir)
 function acaoQrFixo_(p) {
   exigeSenha_(p);
-  const sh = planilha_(&#x27;Config&#x27;);
+  const sh = planilha_('Config');
   const dados = sh.getDataRange().getValues();
   let linha = -1;
-  for (let i = 1; i &lt; dados.length; i++) if (dados[i][0] === &#x27;QR_FIXO&#x27;) { linha = i + 1; break; }
-  if (linha &lt; 0) { sh.appendRow([&#x27;QR_FIXO&#x27;, &#x27;&#x27;, &#x27;Código do QR Code impresso&#x27;]); linha = sh.getLastRow(); }
-  let cod = String(sh.getRange(linha, 2).getValue() || &#x27;&#x27;).trim();
-  if (!cod || String(p.novo) === &#x27;1&#x27;) { cod = novoCodigoQr_(); sh.getRange(linha, 2).setValue(cod); limparCache_(); }
+  for (let i = 1; i &lt; dados.length; i++) if (dados[i][0] === 'QR_FIXO') { linha = i + 1; break; }
+  if (linha &lt; 0) { sh.appendRow(['QR_FIXO', '', 'Código do QR Code impresso']); linha = sh.getLastRow(); }
+  let cod = String(sh.getRange(linha, 2).getValue() || '').trim();
+  if (!cod || String(p.novo) === '1') { cod = novoCodigoQr_(); sh.getRange(linha, 2).setValue(cod); limparCache_(); }
   const cfg = lerConfigDaPlanilha_();
-  return { ok: true, codigo: cod, horario: { dias: cfg.DIAS_SEMANA || &#x27;&#x27;, inicio: fmtHora_(cfg.HORA_INICIO), fim: fmtHora_(cfg.HORA_FIM) } };
+  return { ok: true, codigo: cod, horario: { dias: cfg.DIAS_SEMANA || '', inicio: fmtHora_(cfg.HORA_INICIO), fim: fmtHora_(cfg.HORA_FIM) } };
 }
 
 // Ficha completa de um aluno para o professor (com foto e graduômetro)
 function acaoFichaProf_(p) {
   exigeSenha_(p);
   const ctx = carregar_();
-  const a = acharAluno_(ctx, String(p.pin || &#x27;&#x27;).trim());
-  if (!a) throw new Error(&#x27;Aluno não encontrado.&#x27;);
+  const a = acharAluno_(ctx, String(p.pin || '').trim());
+  if (!a) throw new Error('Aluno não encontrado.');
   return Object.assign({ ok: true, pin: a.pin, desde: a.desde }, painelAluno_(ctx, a));
 }
 
@@ -572,16 +573,16 @@ function acaoGraduar_(p) {
   lock.waitLock(30000);
   try {
     const ctx = carregarDaPlanilha_();
-    const a = acharAluno_(ctx, String(p.pin || &#x27;&#x27;).trim());
-    if (!a) throw new Error(&#x27;Aluno não encontrado.&#x27;);
+    const a = acharAluno_(ctx, String(p.pin || '').trim());
+    if (!a) throw new Error('Aluno não encontrado.');
     const idx = indiceGrad_(ctx.grads, a);
-    if (idx &lt; 0) throw new Error(&#x27;A graduação atual de &#x27; + a.nome + &#x27; não está na aba Graduacoes.&#x27;);
+    if (idx &lt; 0) throw new Error('A graduação atual de ' + a.nome + ' não está na aba Graduacoes.');
     const atual = ctx.grads[idx], prox = ctx.grads[idx + 1];
-    if (!prox) throw new Error(a.nome + &#x27; já está na última graduação da tabela.&#x27;);
+    if (!prox) throw new Error(a.nome + ' já está na última graduação da tabela.');
     // Nova faixa/grau, data de hoje e zera os treinos extras: a barra recomeça.
-    planilha_(&#x27;Alunos&#x27;).getRange(a.linha, 4, 1, 4).setValues([[prox.faixa, prox.grau, agora_(&#x27;dd/MM/yyyy&#x27;), &#x27;&#x27;]]);
+    planilha_('Alunos').getRange(a.linha, 4, 1, 4).setValues([[prox.faixa, prox.grau, agora_('dd/MM/yyyy'), '']]);
     limparCache_();
-    planilha_(&#x27;Historico de graduacoes&#x27;).appendRow([agora_(&#x27;yyyy-MM-dd&#x27;), a.nome, a.pin,
+    planilha_('Historico de graduacoes').appendRow([agora_('yyyy-MM-dd'), a.nome, a.pin,
       nomeGrad_(atual.faixa, atual.grau), nomeGrad_(prox.faixa, prox.grau)]);
     return { ok: true, nome: a.nome, nova: nomeGrad_(prox.faixa, prox.grau) };
   } finally {
@@ -592,47 +593,56 @@ function acaoGraduar_(p) {
 /* ===================== Gamificação: XP, graduação e ranking ===================== */
 
 function carregar_() {
-  const guardado = cacheLer_(&#x27;ctx&#x27;);
-  if (guardado) { guardado.hoje = agora_(&#x27;yyyy-MM-dd&#x27;); return guardado; }
+  const guardado = cacheLer_('ctx');
+  if (guardado) { guardado.hoje = agora_('yyyy-MM-dd'); return guardado; }
   const ctx = carregarDaPlanilha_();
-  cacheGravar_(&#x27;ctx&#x27;, ctx);
+  cacheGravar_('ctx', ctx);
   return ctx;
 }
 
 function carregarDaPlanilha_() {
   const cfg = lerConfig_();
 
-  const g = planilha_(&#x27;Graduacoes&#x27;).getDataRange().getValues();
+  const g = planilha_('Graduacoes').getDataRange().getValues();
   const grads = [];
   for (let i = 1; i &lt; g.length; i++) {
-    const faixa = String(g[i][0] || &#x27;&#x27;).trim();
+    const faixa = String(g[i][0] || '').trim();
     if (faixa) grads.push({ faixa: faixa, grau: int_(g[i][1]), treinos: intOuNulo_(g[i][2]), meses: intOuNulo_(g[i][3]) });
   }
 
-  const al = planilha_(&#x27;Alunos&#x27;).getDataRange().getValues();
+  const al = planilha_('Alunos').getDataRange().getValues();
   const alunos = [];
   for (let i = 1; i &lt; al.length; i++) {
-    const pin = String(al[i][1] || &#x27;&#x27;).trim();
-    if (!pin || !String(al[i][0] || &#x27;&#x27;).trim()) continue;   // linha sem nome = código reservado, ainda sem aluno
+    const pin = String(al[i][1] || '').trim();
+    if (!pin || !String(al[i][0] || '').trim()) continue;   // linha sem nome = código reservado, ainda sem aluno
     alunos.push({
-      linha: i + 1, nome: String(al[i][0] || &#x27;&#x27;).trim() || &#x27;Sem nome&#x27;, pin: pin,
-      aparelho: String(al[i][2] || &#x27;&#x27;).trim(), faixa: String(al[i][3] || &#x27;&#x27;).trim(), grau: int_(al[i][4]),
+      linha: i + 1, nome: String(al[i][0] || '').trim() || 'Sem nome', pin: pin,
+      aparelho: String(al[i][2] || '').trim(), faixa: String(al[i][3] || '').trim(), grau: int_(al[i][4]),
       desde: parseData_(al[i][5]), extras: int_(al[i][6]),
-      nascimento: parseData_(al[i][7]), sexo: String(al[i][8] || &#x27;&#x27;).trim().toUpperCase().charAt(0),
+      nascimento: parseData_(al[i][7]), sexo: String(al[i][8] || '').trim().toUpperCase().charAt(0),
       peso: num_(al[i][9])
     });
   }
 
-  const pv = planilha_(&#x27;Presencas&#x27;).getDataRange().getValues();
+  // Virada de ano: a partir de INICIO_CONTAGEM, presenças anteriores deixam de contar (ficam guardadas na aba)
+  const hoje = agora_('yyyy-MM-dd');
+  const inicio = parseData_(cfg.INICIO_CONTAGEM);
+  const corte = inicio &amp;&amp; hoje &gt;= inicio ? inicio : '';
+
+  const pv = planilha_('Presencas').getDataRange().getValues();
   const pres = [], porPin = {};
   for (let i = 1; i &lt; pv.length; i++) {
-    const data = fmtData_(pv[i][0]), pin = String(pv[i][3] || &#x27;&#x27;).trim();
+    const data = fmtData_(pv[i][0]), pin = String(pv[i][3] || '').trim();
     if (!data || !pin) continue;
-    pres.push({ data: data, hora: fmtHora_(pv[i][1]), nome: String(pv[i][2] || &#x27;&#x27;), pin: pin, dist: pv[i][4] });
+    if (corte &amp;&amp; data &lt; corte) continue;
+    pres.push({ data: data, hora: fmtHora_(pv[i][1]), nome: String(pv[i][2] || ''), pin: pin, dist: pv[i][4] });
     (porPin[pin] = porPin[pin] || []).push(data);
   }
 
-  return { cfg: cfg, grads: grads, alunos: alunos, pres: pres, porPin: porPin, hoje: agora_(&#x27;yyyy-MM-dd&#x27;) };
+  // Treinos extras lançados antes da virada também zeram (valem de novo se o aluno for graduado depois dela)
+  if (corte) alunos.forEach(function (a) { if (!a.desde || a.desde &lt; corte) a.extras = 0; });
+
+  return { cfg: cfg, grads: grads, alunos: alunos, pres: pres, porPin: porPin, hoje: hoje, corte: corte };
 }
 
 function acharAluno_(ctx, pin) {
@@ -658,7 +668,7 @@ function progresso_(ctx, a) {
   // XP = treinos depois da última graduação + treinos extras lançados pelo professor
   const datas = ctx.porPin[a.pin] || [];
   const treinos = datas.filter(function (d) { return !a.desde || d &gt; a.desde; }).length + a.extras;
-  const inicio = a.desde || (datas.length ? datas.slice().sort()[0] : &#x27;&#x27;);
+  const inicio = a.desde || (datas.length ? datas.slice().sort()[0] : '');
   const meses = inicio ? mesesEntre_(inicio, ctx.hoje) : 0;
 
   const tNec = prox ? prox.treinos : null, mNec = prox ? prox.meses : null;
@@ -680,9 +690,9 @@ function progresso_(ctx, a) {
     encontrado: idx &gt;= 0,
     faixa: atual ? atual.faixa : a.faixa,
     grau: atual ? atual.grau : a.grau,
-    nomeAtual: atual ? nomeGrad_(atual.faixa, atual.grau) : (a.faixa ? nomeGrad_(a.faixa, a.grau) : &#x27;Sem graduação&#x27;),
+    nomeAtual: atual ? nomeGrad_(atual.faixa, atual.grau) : (a.faixa ? nomeGrad_(a.faixa, a.grau) : 'Sem graduação'),
     topo: !!atual &amp;&amp; !prox,
-    nomeProx: prox ? nomeGrad_(prox.faixa, prox.grau) : &#x27;&#x27;,
+    nomeProx: prox ? nomeGrad_(prox.faixa, prox.grau) : '',
     treinos: treinos, treinosNec: tNec, faltamTreinos: tNec === null ? 0 : Math.max(0, tNec - treinos),
     meses: meses, mesesNec: mNec,
     xpPor: xpPor, xp: Math.max(0, treinos) * xpPor, xpNec: tNec === null ? null : tNec * xpPor,
@@ -724,7 +734,7 @@ function painelAluno_(ctx, a) {
     progresso: progresso_(ctx, a),
     mesNome: MESES[Number(mes.slice(5, 7)) - 1],
     rankingMes: publico_(ranking_(ctx, mes), a.pin),
-    rankingGeral: publico_(ranking_(ctx, &#x27;&#x27;), a.pin)
+    rankingGeral: publico_(ranking_(ctx, ''), a.pin)
   };
 }
 
@@ -732,45 +742,45 @@ function painelAluno_(ctx, a) {
 
 // Categoria de idade IBJJF: idade = ano atual - ano de nascimento (não importa o dia do aniversário)
 const IDADES_IBJJF = [
-  [4, &#x27;Pré-Mirim 1&#x27;], [5, &#x27;Pré-Mirim 2&#x27;], [6, &#x27;Pré-Mirim 3&#x27;], [7, &#x27;Mirim 1&#x27;], [8, &#x27;Mirim 2&#x27;], [9, &#x27;Mirim 3&#x27;],
-  [10, &#x27;Infantil 1&#x27;], [11, &#x27;Infantil 2&#x27;], [12, &#x27;Infantil 3&#x27;], [13, &#x27;Infanto-Juvenil 1&#x27;], [14, &#x27;Infanto-Juvenil 2&#x27;],
-  [15, &#x27;Infanto-Juvenil 3&#x27;], [16, &#x27;Juvenil 1&#x27;], [17, &#x27;Juvenil 2&#x27;], [18, &#x27;Adulto&#x27;], [30, &#x27;Master 1&#x27;], [36, &#x27;Master 2&#x27;],
-  [41, &#x27;Master 3&#x27;], [46, &#x27;Master 4&#x27;], [51, &#x27;Master 5&#x27;], [56, &#x27;Master 6&#x27;], [61, &#x27;Master 7&#x27;]
+  [4, 'Pré-Mirim 1'], [5, 'Pré-Mirim 2'], [6, 'Pré-Mirim 3'], [7, 'Mirim 1'], [8, 'Mirim 2'], [9, 'Mirim 3'],
+  [10, 'Infantil 1'], [11, 'Infantil 2'], [12, 'Infantil 3'], [13, 'Infanto-Juvenil 1'], [14, 'Infanto-Juvenil 2'],
+  [15, 'Infanto-Juvenil 3'], [16, 'Juvenil 1'], [17, 'Juvenil 2'], [18, 'Adulto'], [30, 'Master 1'], [36, 'Master 2'],
+  [41, 'Master 3'], [46, 'Master 4'], [51, 'Master 5'], [56, 'Master 6'], [61, 'Master 7']
 ];
 
 // Pesos IBJJF com kimono (kg máximo de cada categoria; null = sem limite)
 const PESOS_IBJJF = {
-  adultoM: [[&#x27;Galo&#x27;, 57.5], [&#x27;Pluma&#x27;, 64], [&#x27;Pena&#x27;, 70], [&#x27;Leve&#x27;, 76], [&#x27;Médio&#x27;, 82.3], [&#x27;Meio-Pesado&#x27;, 88.3], [&#x27;Pesado&#x27;, 94.3], [&#x27;Super-Pesado&#x27;, 100.5], [&#x27;Pesadíssimo&#x27;, null]],
-  adultoF: [[&#x27;Galo&#x27;, 48.5], [&#x27;Pluma&#x27;, 53.5], [&#x27;Pena&#x27;, 58.5], [&#x27;Leve&#x27;, 64], [&#x27;Médio&#x27;, 69], [&#x27;Meio-Pesado&#x27;, 74], [&#x27;Pesado&#x27;, 79.3], [&#x27;Super-Pesado&#x27;, null]],
-  juvenilM: [[&#x27;Galo&#x27;, 53.5], [&#x27;Pluma&#x27;, 58.5], [&#x27;Pena&#x27;, 64], [&#x27;Leve&#x27;, 69], [&#x27;Médio&#x27;, 74], [&#x27;Meio-Pesado&#x27;, 79.3], [&#x27;Pesado&#x27;, 84.3], [&#x27;Super-Pesado&#x27;, 89.3], [&#x27;Pesadíssimo&#x27;, null]],
-  juvenilF: [[&#x27;Galo&#x27;, 44.3], [&#x27;Pluma&#x27;, 48.3], [&#x27;Pena&#x27;, 52.5], [&#x27;Leve&#x27;, 56.5], [&#x27;Médio&#x27;, 60.5], [&#x27;Meio-Pesado&#x27;, 65], [&#x27;Pesado&#x27;, 69], [&#x27;Super-Pesado&#x27;, null]]
+  adultoM: [['Galo', 57.5], ['Pluma', 64], ['Pena', 70], ['Leve', 76], ['Médio', 82.3], ['Meio-Pesado', 88.3], ['Pesado', 94.3], ['Super-Pesado', 100.5], ['Pesadíssimo', null]],
+  adultoF: [['Galo', 48.5], ['Pluma', 53.5], ['Pena', 58.5], ['Leve', 64], ['Médio', 69], ['Meio-Pesado', 74], ['Pesado', 79.3], ['Super-Pesado', null]],
+  juvenilM: [['Galo', 53.5], ['Pluma', 58.5], ['Pena', 64], ['Leve', 69], ['Médio', 74], ['Meio-Pesado', 79.3], ['Pesado', 84.3], ['Super-Pesado', 89.3], ['Pesadíssimo', null]],
+  juvenilF: [['Galo', 44.3], ['Pluma', 48.3], ['Pena', 52.5], ['Leve', 56.5], ['Médio', 60.5], ['Meio-Pesado', 65], ['Pesado', 69], ['Super-Pesado', null]]
 };
 
 function ficha_(ctx, a) {
-  const f = { nascimento: &#x27;&#x27;, idade: null, categoriaIdade: &#x27;&#x27;, sexo: a.sexo === &#x27;F&#x27; ? &#x27;Feminino&#x27; : (a.sexo === &#x27;M&#x27; ? &#x27;Masculino&#x27; : &#x27;&#x27;),
-              peso: a.peso || null, categoriaPeso: &#x27;&#x27;, faixaPeso: &#x27;&#x27;, avisoPeso: &#x27;&#x27; };
+  const f = { nascimento: '', idade: null, categoriaIdade: '', sexo: a.sexo === 'F' ? 'Feminino' : (a.sexo === 'M' ? 'Masculino' : ''),
+              peso: a.peso || null, categoriaPeso: '', faixaPeso: '', avisoPeso: '' };
   if (a.nascimento) {
-    const n = a.nascimento.split(&#x27;-&#x27;).map(Number), h = ctx.hoje.split(&#x27;-&#x27;).map(Number);
-    f.nascimento = (&#x27;0&#x27; + n[2]).slice(-2) + &#x27;/&#x27; + (&#x27;0&#x27; + n[1]).slice(-2) + &#x27;/&#x27; + n[0];
+    const n = a.nascimento.split('-').map(Number), h = ctx.hoje.split('-').map(Number);
+    f.nascimento = ('0' + n[2]).slice(-2) + '/' + ('0' + n[1]).slice(-2) + '/' + n[0];
     f.idade = h[0] - n[0] - ((h[1] &lt; n[1] || (h[1] === n[1] &amp;&amp; h[2] &lt; n[2])) ? 1 : 0);
     const idadeIbjjf = h[0] - n[0];
     for (let i = 0; i &lt; IDADES_IBJJF.length; i++) if (idadeIbjjf &gt;= IDADES_IBJJF[i][0]) f.categoriaIdade = IDADES_IBJJF[i][1];
-    if (!f.categoriaIdade) f.categoriaIdade = &#x27;Abaixo da idade mínima&#x27;;
+    if (!f.categoriaIdade) f.categoriaIdade = 'Abaixo da idade mínima';
   }
   if (f.peso) {
-    if (!a.sexo) f.avisoPeso = &#x27;Preencha o sexo para calcular a categoria de peso.&#x27;;
-    else if (f.idade === null) f.avisoPeso = &#x27;Preencha a data de nascimento para calcular a categoria de peso.&#x27;;
+    if (!a.sexo) f.avisoPeso = 'Preencha o sexo para calcular a categoria de peso.';
+    else if (f.idade === null) f.avisoPeso = 'Preencha a data de nascimento para calcular a categoria de peso.';
     else {
       const idadeIbjjf = Number(ctx.hoje.slice(0, 4)) - Number(a.nascimento.slice(0, 4));
-      const tabela = idadeIbjjf &gt;= 18 ? PESOS_IBJJF[&#x27;adulto&#x27; + a.sexo] : (idadeIbjjf &gt;= 16 ? PESOS_IBJJF[&#x27;juvenil&#x27; + a.sexo] : null);
-      if (!tabela) f.avisoPeso = &#x27;Categorias de peso infantis não estão no sistema.&#x27;;
+      const tabela = idadeIbjjf &gt;= 18 ? PESOS_IBJJF['adulto' + a.sexo] : (idadeIbjjf &gt;= 16 ? PESOS_IBJJF['juvenil' + a.sexo] : null);
+      if (!tabela) f.avisoPeso = 'Categorias de peso infantis não estão no sistema.';
       else {
         let ant = null;
         for (let i = 0; i &lt; tabela.length; i++) {
           const max = tabela[i][1];
           if (max === null || f.peso &lt;= max) {
             f.categoriaPeso = tabela[i][0];
-            f.faixaPeso = ant === null ? &#x27;até &#x27; + kg_(max) : (max === null ? &#x27;acima de &#x27; + kg_(ant) : kg_(ant + 0.1) + &#x27; a &#x27; + kg_(max));
+            f.faixaPeso = ant === null ? 'até ' + kg_(max) : (max === null ? 'acima de ' + kg_(ant) : kg_(ant + 0.1) + ' a ' + kg_(max));
             break;
           }
           ant = max;
@@ -781,23 +791,23 @@ function ficha_(ctx, a) {
   return f;
 }
 
-function kg_(n) { return String(Math.round(n * 10) / 10).replace(&#x27;.&#x27;, &#x27;,&#x27;) + &#x27; kg&#x27;; }
-function num_(v) { const n = Number(String(v == null ? &#x27;&#x27; : v).replace(&#x27;,&#x27;, &#x27;.&#x27;).replace(/[^\d.]/g, &#x27;&#x27;)); return isFinite(n) &amp;&amp; n &gt; 0 ? n : 0; }
+function kg_(n) { return String(Math.round(n * 10) / 10).replace('.', ',') + ' kg'; }
+function num_(v) { const n = Number(String(v == null ? '' : v).replace(',', '.').replace(/[^\d.]/g, '')); return isFinite(n) &amp;&amp; n &gt; 0 ? n : 0; }
 
-function nomeGrad_(faixa, grau) { return grau &gt; 0 ? faixa + &#x27; &#x27; + grau + &#x27;º grau&#x27; : &#x27;Faixa &#x27; + faixa; }
+function nomeGrad_(faixa, grau) { return grau &gt; 0 ? faixa + ' ' + grau + 'º grau' : 'Faixa ' + faixa; }
 
 function norm_(s) {
-  return String(s || &#x27;&#x27;).normalize(&#x27;NFD&#x27;).replace(/[̀-ͯ]/g, &#x27;&#x27;).toLowerCase()
-    .replace(/^faixa\s+/, &#x27;&#x27;).replace(/\s+/g, &#x27; &#x27;).trim();
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/^faixa\s+/, '').replace(/\s+/g, ' ').trim();
 }
 
 function diasEntre_(de, ate) {
-  const a = de.split(&#x27;-&#x27;).map(Number), b = ate.split(&#x27;-&#x27;).map(Number);
+  const a = de.split('-').map(Number), b = ate.split('-').map(Number);
   return Math.max(0, Math.round((Date.UTC(b[0], b[1] - 1, b[2]) - Date.UTC(a[0], a[1] - 1, a[2])) / 86400000));
 }
 
 function mesesEntre_(de, ate) {
-  const a = de.split(&#x27;-&#x27;).map(Number), b = ate.split(&#x27;-&#x27;).map(Number);
+  const a = de.split('-').map(Number), b = ate.split('-').map(Number);
   let m = (b[0] - a[0]) * 12 + (b[1] - a[1]);
   if (b[2] &lt; a[2]) m--;
   return Math.max(0, m);
@@ -810,12 +820,12 @@ const CACHE_SEG = 60;
 
 function cacheLer_(chave) {
   const c = CacheService.getScriptCache();
-  const n = c.get(chave + &#x27;:n&#x27;);
+  const n = c.get(chave + ':n');
   if (!n) return null;
   const nomes = [];
-  for (let i = 0; i &lt; Number(n); i++) nomes.push(chave + &#x27;:&#x27; + i);
+  for (let i = 0; i &lt; Number(n); i++) nomes.push(chave + ':' + i);
   const partes = c.getAll(nomes);
-  let txt = &#x27;&#x27;;
+  let txt = '';
   for (let i = 0; i &lt; nomes.length; i++) { if (partes[nomes[i]] == null) return null; txt += partes[nomes[i]]; }
   try { return JSON.parse(txt); } catch (e) { return null; }
 }
@@ -824,36 +834,36 @@ function cacheGravar_(chave, valor) {
   try {
     const txt = JSON.stringify(valor), TAM = 90000, obj = {};
     let n = 0;
-    for (let i = 0; i &lt; txt.length; i += TAM) obj[chave + &#x27;:&#x27; + (n++)] = txt.slice(i, i + TAM);
-    obj[chave + &#x27;:n&#x27;] = String(n);
+    for (let i = 0; i &lt; txt.length; i += TAM) obj[chave + ':' + (n++)] = txt.slice(i, i + TAM);
+    obj[chave + ':n'] = String(n);
     CacheService.getScriptCache().putAll(obj, CACHE_SEG);
   } catch (e) { /* sem cache, segue normal */ }
 }
 
 function limparCache_() {
-  try { CacheService.getScriptCache().removeAll([&#x27;ctx:n&#x27;, &#x27;cfg:n&#x27;, &#x27;prof:n&#x27;]); } catch (e) {}
+  try { CacheService.getScriptCache().removeAll(['ctx:n', 'cfg:n', 'prof:n']); } catch (e) {}
 }
 
 /* ===================== Utilitários ===================== */
 
 function segredo_() {
-  const s = PropertiesService.getScriptProperties().getProperty(&#x27;SEGREDO&#x27;);
-  if (!s) throw new Error(&#x27;Rode a função &quot;configurar&quot; antes de usar.&#x27;);
+  const s = PropertiesService.getScriptProperties().getProperty('SEGREDO');
+  if (!s) throw new Error('Rode a função "configurar" antes de usar.');
   return s;
 }
 
 function tokenPara_(janela) {
-  const sig = Utilities.computeHmacSha256Signature(&#x27;qr:&#x27; + janela, segredo_());
-  return Utilities.base64EncodeWebSafe(sig).replace(/=+$/, &#x27;&#x27;).slice(0, 16);
+  const sig = Utilities.computeHmacSha256Signature('qr:' + janela, segredo_());
+  return Utilities.base64EncodeWebSafe(sig).replace(/=+$/, '').slice(0, 16);
 }
 
 function novoCodigoQr_() {
-  return &#x27;A&#x27; + Utilities.getUuid().replace(/-/g, &#x27;&#x27;).slice(0, 15).toUpperCase();
+  return 'A' + Utilities.getUuid().replace(/-/g, '').slice(0, 15).toUpperCase();
 }
 
 function tokenValido_(t) {
   if (!t) return false;
-  const fixo = String(lerConfig_().QR_FIXO || &#x27;&#x27;).trim();
+  const fixo = String(lerConfig_().QR_FIXO || '').trim();
   if (fixo &amp;&amp; t === fixo) return true;   // QR Code impresso na academia
   const j = Math.floor(Date.now() / 1000 / JANELA_SEG);
   for (let k = 0; k &lt; JANELAS_ACEITAS; k++) if (tokenPara_(j - k) === t) return true;
@@ -861,9 +871,9 @@ function tokenValido_(t) {
 }
 
 function dentroDoHorario_(cfg) {
-  const dias = String(cfg.DIAS_SEMANA || &#x27;&#x27;).replace(/\s/g, &#x27;&#x27;);
-  if (dias &amp;&amp; dias.split(&#x27;,&#x27;).indexOf(agora_(&#x27;u&#x27;)) &lt; 0) return false;
-  const h = agora_(&#x27;HH:mm&#x27;);
+  const dias = String(cfg.DIAS_SEMANA || '').replace(/\s/g, '');
+  if (dias &amp;&amp; dias.split(',').indexOf(agora_('u')) &lt; 0) return false;
+  const h = agora_('HH:mm');
   const ini = fmtHora_(cfg.HORA_INICIO), fim = fmtHora_(cfg.HORA_FIM);
   if (ini &amp;&amp; h &lt; ini) return false;
   if (fim &amp;&amp; h &gt; fim) return false;
@@ -878,51 +888,54 @@ function distanciaM_(lat1, lng1, lat2, lng2) {
 }
 
 function lerConfig_() {
-  const guardado = cacheLer_(&#x27;cfg&#x27;);
+  const guardado = cacheLer_('cfg');
   if (guardado) return guardado;
   const cfg = lerConfigDaPlanilha_();
-  cacheGravar_(&#x27;cfg&#x27;, cfg);
+  cacheGravar_('cfg', cfg);
   return cfg;
 }
 
 function lerConfigDaPlanilha_() {
-  const dados = planilha_(&#x27;Config&#x27;).getDataRange().getValues();
+  const dados = planilha_('Config').getDataRange().getValues();
   const cfg = {};
   for (let i = 1; i &lt; dados.length; i++) {
     const v = dados[i][1];
-    cfg[String(dados[i][0]).trim()] = v instanceof Date ? Utilities.formatDate(v, TZ, &#x27;HH:mm&#x27;) : String(v).trim();
+    // Data completa (ex.: INICIO_CONTAGEM) vira aaaa-mm-dd; célula só de hora (HORA_INICIO) vira HH:mm
+    cfg[String(dados[i][0]).trim()] = v instanceof Date
+      ? Utilities.formatDate(v, TZ, v.getFullYear() &gt; 1900 ? 'yyyy-MM-dd' : 'HH:mm')
+      : String(v).trim();
   }
   return cfg;
 }
 
 function planilha_(nome) {
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nome);
-  if (!sh) throw new Error(&#x27;Aba &quot;&#x27; + nome + &#x27;&quot; não existe. Rode a função &quot;configurar&quot; no Apps Script.&#x27;);
+  if (!sh) throw new Error('Aba "' + nome + '" não existe. Rode a função "configurar" no Apps Script.');
   return sh;
 }
 
 function int_(v) {
-  const n = parseInt(String(v == null ? &#x27;&#x27; : v).replace(/[^\d-]/g, &#x27;&#x27;), 10);
+  const n = parseInt(String(v == null ? '' : v).replace(/[^\d-]/g, ''), 10);
   return isFinite(n) ? n : 0;
 }
-function intOuNulo_(v) { return String(v == null ? &#x27;&#x27; : v).trim() === &#x27;&#x27; ? null : int_(v); }
+function intOuNulo_(v) { return String(v == null ? '' : v).trim() === '' ? null : int_(v); }
 
 function parseData_(v) {
-  if (v instanceof Date) return Utilities.formatDate(v, TZ, &#x27;yyyy-MM-dd&#x27;);
-  const s = String(v || &#x27;&#x27;).trim();
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
+  const s = String(v || '').trim();
   let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (m) return m[1] + &#x27;-&#x27; + m[2] + &#x27;-&#x27; + m[3];
+  if (m) return m[1] + '-' + m[2] + '-' + m[3];
   m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/);
-  if (m) return (m[3].length === 2 ? &#x27;20&#x27; + m[3] : m[3]) + &#x27;-&#x27; + (&#x27;0&#x27; + m[2]).slice(-2) + &#x27;-&#x27; + (&#x27;0&#x27; + m[1]).slice(-2);
-  return &#x27;&#x27;;
+  if (m) return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+  return '';
 }
 
 function agora_(formato) { return Utilities.formatDate(new Date(), TZ, formato); }
-function fmtData_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, &#x27;yyyy-MM-dd&#x27;) : String(v).trim(); }
+function fmtData_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd') : String(v).trim(); }
 function fmtHora_(v) {
-  if (v instanceof Date) return Utilities.formatDate(v, TZ, &#x27;HH:mm&#x27;);
-  const m = String(v || &#x27;&#x27;).trim().match(/^(\d{1,2}):(\d{2})/);
-  return m ? (&#x27;0&#x27; + m[1]).slice(-2) + &#x27;:&#x27; + m[2] : &#x27;&#x27;;
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'HH:mm');
+  const m = String(v || '').trim().match(/^(\d{1,2}):(\d{2})/);
+  return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '';
 }
 </textarea>
 </div><script>
