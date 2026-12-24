@@ -74,6 +74,9 @@ a{color:var(--ink)}
 .rk .p1{background:#f2b705;color:#1a1400}.rk .p2{background:#c9ccd1;color:#15171a}.rk .p3{background:#c47a3a;color:#1b0d02}
 .rk .dot{width:14px;height:14px;border-radius:3px;background:var(--cor,#777);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
 .rk .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk.clic{cursor:pointer;min-height:48px}.rk.clic .n{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.rk.clic:focus-visible{outline:2px solid var(--xp);outline-offset:2px;border-radius:8px}
+.fichaRk{margin:6px 0 14px}.fichaRk .card{margin-top:0;background:#141417}
 .rk .q{color:var(--mute);white-space:nowrap;font-size:15px}
 .rk.eu{background:rgba(242,183,5,.1);border-radius:10px;padding-inline:8px;border-bottom-color:transparent}
 details{margin-top:28px}
@@ -395,17 +398,42 @@ summary span{color:var(--xp);font-size:16px}
     return c;
   }
 
-  function linhaRanking(x){
+  function linhaRanking(x, aoAbrir){
     const d = el('div', 'rk' + (x.eu ? ' eu' : ''));
     d.appendChild(el('span', 'pos' + (x.pos <= 3 ? ' p' + x.pos : ''), String(x.pos)));
     const dot = el('span', 'dot');
     dot.style.setProperty('--cor', corFaixa(x.faixa));
     dot.title = 'Faixa ' + (x.faixa || '');
     d.append(dot, el('span', 'n', x.eu ? x.nome + ' (você)' : x.nome), el('span', 'q', plural(x.treinos, 'treino', 'treinos')));
+    if (aoAbrir && (x.id || x.pin)) {
+      d.classList.add('clic'); d.setAttribute('role', 'button'); d.tabIndex = 0;
+      d.setAttribute('aria-label', 'Ver a ficha de ' + x.nome);
+      d.addEventListener('click', () => aoAbrir(x, d));
+      d.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); aoAbrir(x, d); } });
+    }
     return d;
   }
 
-  function cardRanking(r, limite){
+  // Aluno tocou num nome do ranking: abre a ficha pública do colega logo abaixo (toque de novo fecha)
+  async function fichaNoRanking(x, linha){
+    const aberta = linha.nextElementSibling && linha.nextElementSibling.classList.contains('fichaRk');
+    linha.parentNode.querySelectorAll('.fichaRk').forEach(e => e.remove());
+    if (aberta) return;
+    const box = el('div', 'fichaRk');
+    box.appendChild(el('p', 'nota', 'Carregando a ficha de ' + x.nome + '…'));
+    linha.after(box);
+    try {
+      const r = await api({ acao: 'fichaPublica', id: x.id });
+      if (!r.ok) throw new Error(r.erro === 'Ação inválida.' ? 'Ficha indisponível no momento.' : r.erro);
+      box.textContent = '';
+      fotoAtual = r.foto || '';
+      const c = cardFicha(r.nome, r.ficha, r.progresso, null, { soLeitura: true });
+      if (r.progresso.encontrado) c.appendChild(barraXp(r.progresso.pct));
+      box.appendChild(c);
+    } catch(e){ box.textContent = ''; box.appendChild(el('p', 'nota', e.message || 'Não consegui abrir a ficha.')); }
+  }
+
+  function cardRanking(r, limite, aoAbrir){
     const c = el('div', 'card'), tabs = el('div', 'tabs'), corpo = el('div');
     const bMes = el('button', '', 'Mês de ' + r.mesNome), bGer = el('button', '', 'Geral');
     tabs.append(bMes, bGer);
@@ -419,7 +447,7 @@ summary span{color:var(--xp);font-size:16px}
       let mostrar = lista.slice(0, limite);
       const eu = lista.find(x => x.eu);
       if (eu && mostrar.indexOf(eu) < 0) mostrar = mostrar.concat([eu]);
-      mostrar.forEach(x => corpo.appendChild(linhaRanking(x)));
+      mostrar.forEach(x => corpo.appendChild(linhaRanking(x, aoAbrir)));
     };
     bMes.addEventListener('click', () => { abaRanking = 'mes'; pintar(); });
     bGer.addEventListener('click', () => { abaRanking = 'geral'; pintar(); });
@@ -519,7 +547,7 @@ summary span{color:var(--xp);font-size:16px}
       item('Última graduação', alvo.desde ? alvo.desde.split('-').reverse().join('/') : '');
     }
     c.appendChild(g);
-    if (!opc.funcao && (!f.nascimento || !f.peso || !f.sexo)) c.appendChild(el('p', 'nota', alvo
+    if (!opc.funcao && !opc.soLeitura && (!f.nascimento || !f.peso || !f.sexo)) c.appendChild(el('p', 'nota', alvo
       ? 'Faltam dados: complete na aba Alunos da planilha.'
       : 'Falta algum dado? Avise o professor para atualizar sua ficha.'));
     return c;
@@ -531,7 +559,7 @@ summary span{color:var(--xp);font-size:16px}
     alvo.appendChild(cardProgresso(r));
     if (r.ficha){ fotoAtual = r.foto || ''; alvo.appendChild(cardFicha(r.nome, r.ficha, r.progresso)); }
     alvo.appendChild(el('h2', '', 'Ranking de presença'));
-    alvo.appendChild(cardRanking(r, 10));
+    alvo.appendChild(cardRanking(r, 10, fichaNoRanking));
   }
 
   /* ---------------- ALUNO ---------------- */
@@ -733,7 +761,7 @@ summary span{color:var(--xp);font-size:16px}
     });
 
     const rk = $('rankingProf'); rk.textContent = '';
-    rk.appendChild(cardRanking(r, 100));
+    rk.appendChild(cardRanking(r, 100, x => abrirFicha((r.alunos || []).find(a => a.pin === x.pin) || { pin: x.pin, nome: x.nome })));
     pintarAlunos(r.alunos || []);
 
     $('txtLocal').textContent = r.localDefinido

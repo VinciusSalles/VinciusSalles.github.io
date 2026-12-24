@@ -163,6 +163,7 @@ function doGet(e) {
       case 'statusPedido':   out = acaoStatusPedido_(p); break;
       case 'resolverPedido': out = acaoResolverPedido_(p); break;
       case 'professores': out = acaoProfessores_(p); break;
+      case 'fichaPublica': out = acaoFichaPublica_(p); break;
       case 'ping':      out = { ok: true }; break;
       default:          out = { ok: false, erro: 'Ação inválida.' };
     }
@@ -355,7 +356,7 @@ function acaoLista_(p) {
     ok: true, hoje: hoje, lista: lista, recusadas: recusadas, totalAlunos: ctx.alunos.length,
     localDefinido: !!ctx.cfg.LAT &amp;&amp; !!ctx.cfg.LNG, raio: Number(ctx.cfg.RAIO_M || 80),
     mesNome: MESES[Number(mes.slice(5, 7)) - 1],
-    rankingMes: publico_(ranking_(ctx, mes)), rankingGeral: publico_(ranking_(ctx, '')),
+    rankingMes: publico_(ranking_(ctx, mes), '', true), rankingGeral: publico_(ranking_(ctx, ''), '', true),
     alunos: alunos,
     pedidos: pedidosPendentes_(hoje)
   };
@@ -717,12 +718,35 @@ function ranking_(ctx, prefixoData) {
   return l;
 }
 
-function publico_(lista, pinEu) {
+function publico_(lista, pinEu, comPin) {
   return lista.map(function (r) {
-    const o = { pos: r.pos, nome: r.nome, treinos: r.treinos, faixa: r.faixa };
+    const o = { pos: r.pos, nome: r.nome, treinos: r.treinos, faixa: r.faixa, id: idPublico_(r.pin) };
     if (pinEu &amp;&amp; r.pin === pinEu) o.eu = true;
+    if (comPin) o.pin = r.pin;   // só na tela do professor
     return o;
   });
+}
+
+// Identificador público do aluno (não revela o código dele): usado para abrir a ficha pelo ranking
+function idPublico_(pin) {
+  const sig = Utilities.computeHmacSha256Signature('aluno:' + pin, segredo_());
+  return Utilities.base64EncodeWebSafe(sig).replace(/=+$/, '').slice(0, 12);
+}
+
+// Ficha de um colega, aberta pelo ranking: sem código, nascimento nem peso; graduômetro só com a barra
+function acaoFichaPublica_(p) {
+  const id = String(p.id || '').trim();
+  if (!id) return { ok: false, erro: 'Aluno não informado.' };
+  const ctx = carregar_();
+  let a = null;
+  for (let i = 0; i &lt; ctx.alunos.length; i++) if (idPublico_(ctx.alunos[i].pin) === id) { a = ctx.alunos[i]; break; }
+  if (!a) return { ok: false, erro: 'Aluno não encontrado.' };
+  const f = ficha_(ctx, a), pr = progresso_(ctx, a);
+  return {
+    ok: true, nome: a.nome, foto: fotoDe_(a.pin),
+    ficha: { idade: f.idade, categoriaIdade: f.categoriaIdade, sexo: f.sexo, categoriaPeso: f.categoriaPeso },
+    progresso: { faixa: pr.faixa, grau: pr.grau, nomeAtual: pr.nomeAtual, pct: pr.pct, encontrado: pr.encontrado, topo: pr.topo }
+  };
 }
 
 function painelAluno_(ctx, a) {
