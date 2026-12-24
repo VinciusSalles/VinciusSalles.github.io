@@ -288,6 +288,15 @@ summary span{color:var(--xp);font-size:16px}
   // Última resposta guardada no celular, para a tela aparecer na hora enquanto o servidor responde
   const guardado = k => { try { return JSON.parse(ls.get(k) || 'null'); } catch(e){ return null; } };
   const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} };
+  // Fichas abertas ficam guardadas no celular para abrir na hora da próxima vez (se a memória encher, limpa as antigas)
+  const guardarFicha = (k, v) => {
+    const txt = JSON.stringify(v);
+    try { localStorage.setItem(k, txt); return; } catch(e){}
+    try {
+      Object.keys(localStorage).filter(x => /^presenca_f[px]_/.test(x)).forEach(x => localStorage.removeItem(x));
+      localStorage.setItem(k, txt);
+    } catch(e){}
+  };
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
 
@@ -420,17 +429,24 @@ summary span{color:var(--xp);font-size:16px}
     linha.parentNode.querySelectorAll('.fichaRk').forEach(e => e.remove());
     if (aberta) return;
     const box = el('div', 'fichaRk');
-    box.appendChild(el('p', 'nota', 'Carregando a ficha de ' + x.nome + '…'));
     linha.after(box);
-    try {
-      const r = await api({ acao: 'fichaPublica', id: x.id });
-      if (!r.ok) throw new Error(r.erro === 'Ação inválida.' ? 'Ficha indisponível no momento.' : r.erro);
+    const chave = 'presenca_fp_' + x.id;
+    const pinta = r => {
       box.textContent = '';
       fotoAtual = r.foto || '';
       const c = cardFicha(r.nome, r.ficha, r.progresso, null, { soLeitura: true });
       if (r.progresso.encontrado) c.appendChild(barraXp(r.progresso.pct));
       box.appendChild(c);
-    } catch(e){ box.textContent = ''; box.appendChild(el('p', 'nota', e.message || 'Não consegui abrir a ficha.')); }
+    };
+    const salva = guardado(chave);
+    if (salva) pinta(salva);   // abre na hora com o que ficou guardado
+    else box.appendChild(el('p', 'nota', 'Carregando a ficha de ' + x.nome + '…'));
+    try {
+      const r = await api({ acao: 'fichaPublica', id: x.id });
+      if (!r.ok) throw new Error(r.erro === 'Ação inválida.' ? 'Ficha indisponível no momento.' : r.erro);
+      delete r.ok;
+      if (!salva || JSON.stringify(salva) !== JSON.stringify(r)) { guardarFicha(chave, r); if (box.isConnected) pinta(r); }
+    } catch(e){ if (!salva && box.isConnected){ box.textContent = ''; box.appendChild(el('p', 'nota', e.message || 'Não consegui abrir a ficha.')); } }
   }
 
   function cardRanking(r, limite, aoAbrir){
@@ -868,14 +884,24 @@ summary span{color:var(--xp);font-size:16px}
     mostrar('vFichaProf'); window.scrollTo(0, 0);
     const alvo = $('painelFichaProf'), m = $('msgFichaProf');
     m.className = 'msg'; alvo.textContent = '';
-    alvo.appendChild(el('p', '', 'Carregando a ficha de ' + a.nome + '…'));
-    let r = null;
-    try { r = await api({ acao: 'fichaProf', senha, pin: a.pin }); } catch(e){ r = null; }
-    alvo.textContent = '';
-    if (r && r.ok){
+    const chave = 'presenca_fx_' + a.pin;
+    const pinta = r => {
+      alvo.textContent = '';
       fotoAtual = r.foto || '';
       alvo.append(cardFicha(r.nome, r.ficha, r.progresso, { pin: a.pin, senha, desde: r.desde }), cardProgresso(r, true));
+    };
+    const salva = guardado(chave);
+    if (salva) pinta(salva);   // abre na hora com o que ficou guardado; atualiza logo abaixo
+    else alvo.appendChild(el('p', '', 'Carregando a ficha de ' + a.nome + '…'));
+    let r = null;
+    try { r = await api({ acao: 'fichaProf', senha, pin: a.pin }); } catch(e){ r = null; }
+    if (fichaAberta !== a) return;   // o professor já abriu outra ficha
+    if (r && r.ok){
+      if (!salva || JSON.stringify(salva) !== JSON.stringify(r)) { guardarFicha(chave, r); pinta(r); }
+    } else if (salva) {
+      if (r && r.erro && r.erro !== 'Ação inválida.') msg(m, 'erro', r.erro);
     } else {
+      alvo.textContent = '';
       // servidor antigo ou sem conexão: mostra o que veio na lista (sem foto)
       fotoAtual = '';
       alvo.append(cardFicha(a.nome, a.ficha || {}, a.p, { pin: a.pin, senha, desde: a.desde }),
