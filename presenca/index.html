@@ -377,11 +377,14 @@ summary span{color:var(--xp);font-size:16px}
     c.appendChild(desenhoFaixa(p.faixa, p.grau));
     c.appendChild(el('p', 'rot', textoGrad(p.faixa, p.grau)).cloneNode(true)).style.marginTop = '8px';
     c.appendChild(barraXp(p.pct));
-    const l = el('div', 'lin');
-    l.appendChild(el('b', '', (p.xpNec !== null && !p.topo) ? p.xp + ' / ' + p.xpNec + ' XP' : p.xp + ' XP'));
-    l.appendChild(el('span', '', p.topo ? 'Graduação máxima' : (p.nomeProx ? 'Próxima: ' + p.nomeProx : '')));
-    c.appendChild(l);
-    notas(p).forEach(([t, k]) => c.appendChild(el('p', 'nota ' + k, t)));
+    // O aluno vê só a barra; XP, treinos que faltam e tempo ficam só para o professor
+    if (prof) {
+      const l = el('div', 'lin');
+      l.appendChild(el('b', '', (p.xpNec !== null && !p.topo) ? p.xp + ' / ' + p.xpNec + ' XP' : p.xp + ' XP'));
+      l.appendChild(el('span', '', p.topo ? 'Graduação máxima' : (p.nomeProx ? 'Próxima: ' + p.nomeProx : '')));
+      c.appendChild(l);
+      notas(p).forEach(([t, k]) => c.appendChild(el('p', 'nota ' + k, t)));
+    } else if (!p.encontrado) c.appendChild(el('p', 'nota', notas(p)[0][0]));
     const eu = (r.rankingMes || []).find(x => x.eu);
     if (prof) c.appendChild(el('p', 'nota', eu
       ? eu.pos + 'º lugar no ranking de ' + r.mesNome + ', com ' + plural(eu.treinos, 'treino', 'treinos') + '.'
@@ -564,8 +567,7 @@ summary span{color:var(--xp);font-size:16px}
           lat: pos.coords.latitude, lng: pos.coords.longitude, prec: pos.coords.accuracy });
         if (r.ok){
           ls.set('presenca_pin', pin);
-          const ganho = r.progresso ? ' +' + r.progresso.xpPor + ' XP.' : '';
-          msg(m, 'ok', r.repetido ? 'Sua presença já estava registrada hoje às ' + r.hora + '.' : 'Registrada às ' + r.hora + '.' + ganho + ' Bom treino!', 'Oss, ' + r.nome + '!');
+          msg(m, 'ok', r.repetido ? 'Sua presença já estava registrada hoje às ' + r.hora + '.' : 'Registrada às ' + r.hora + '. Bom treino!', 'Oss, ' + r.nome + '!');
           b.textContent = 'Presença confirmada';
           painelAluno($('painelAluno'), r);
           return;
