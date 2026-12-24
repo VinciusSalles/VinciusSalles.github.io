@@ -262,6 +262,10 @@ function registrarPresenca_(p) {
 
     const recusa = function (motivo) {
       planilha_('Tentativas recusadas').appendRow([agora_('yyyy-MM-dd HH:mm:ss'), pin, motivo, dist, isFinite(prec) ? prec : '', ap]);
+      try {
+        const cache = CacheService.getScriptCache(), chave = 'rec:' + agora_('yyyy-MM-dd'), v = cache.get(chave);
+        if (v !== null) cache.put(chave, String(Number(v) + 1), 21600);
+      } catch (e) {}
       return { ok: false, erro: motivo };
     };
 
@@ -297,21 +301,29 @@ function registrarPresenca_(p) {
         return recusa('Este celular já pertence a outro aluno (' + String(dados[i][0]) + ').');
       }
     }
-    if (!apSalvo) { shA.getRange(linha + 1, 3).setValue(ap); limparCache_(); }
+    if (!apSalvo) shA.getRange(linha + 1, 3).setValue(ap);
 
-    // Já registrou hoje?
+    // Já registrou hoje? A aba só cresce no fim, então basta olhar as últimas linhas
+    // (antes lia a aba inteira: ficava mais lento a cada treino registrado)
     const hoje = agora_('yyyy-MM-dd');
     const shP = planilha_('Presencas');
-    const pres = shP.getDataRange().getValues();
-    for (let i = 1; i &lt; pres.length; i++) {
-      if (fmtData_(pres[i][0]) === hoje &amp;&amp; String(pres[i][3]).trim() === pin) {
-        return { ok: true, nome: nome, hora: fmtHora_(pres[i][1]), repetido: true, pin: pin };
+    const ult = shP.getLastRow();
+    if (ult &gt; 1) {
+      const qtd = Math.min(ult - 1, 300);
+      const pres = shP.getRange(ult - qtd + 1, 1, qtd, 4).getValues();
+      for (let i = pres.length - 1; i &gt;= 0; i--) {
+        const d = fmtData_(pres[i][0]);
+        if (d &amp;&amp; d &lt; hoje) break;   // chegou nos dias anteriores
+        if (d === hoje &amp;&amp; String(pres[i][3]).trim() === pin) {
+          if (!apSalvo) ctxNovaPresenca_(null, ap, pin);   // só registra o celular novo na memória
+          return { ok: true, nome: nome, hora: fmtHora_(pres[i][1]), repetido: true, pin: pin };
+        }
       }
     }
 
     const hora = agora_('HH:mm');
     shP.appendRow([hoje, hora, nome, pin, dist, prec, ap]);
-    limparCache_();
+    ctxNovaPresenca_({ data: hoje, hora: hora, nome: nome, pin: pin, dist: dist }, apSalvo ? '' : ap);
     return { ok: true, nome: nome, hora: hora, pin: pin };
   } finally {
     lock.releaseLock();
@@ -350,13 +362,7 @@ function acaoLista_(p) {
   const hoje = ctx.hoje, mes = hoje.slice(0, 7);
   const lista = ctx.pres.filter(function (x) { return x.data === hoje; })
     .map(function (x) { return { nome: x.nome, hora: x.hora, dist: x.dist }; });
-  const shT = planilha_('Tentativas recusadas'), ultT = shT.getLastRow();
-  let recusadas = 0;
-  if (ultT &gt; 1) {
-    const qtd = Math.min(ultT - 1, 500);
-    const col = shT.getRange(ultT - qtd + 1, 1, qtd, 1).getValues();
-    for (let i = 0; i &lt; col.length; i++) if (String(col[i][0]).slice(0, 10) === hoje) recusadas++;
-  }
+  const recusadas = recusadasHoje_(hoje);
   const alunos = ctx.alunos.map(function (a) { return { pin: a.pin, nome: a.nome, desde: a.desde, p: progresso_(ctx, a), ficha: ficha_(ctx, a) }; })
     .sort(function (x, y) {
       return (Number(y.p.apto) - Number(x.p.apto)) || (y.p.pct - x.p.pct) || x.nome.localeCompare(y.nome);
@@ -604,10 +610,41 @@ function acaoGraduar_(p) {
 
 function carregar_() {
   const guardado = cacheLer_('ctx');
-  if (guardado) { guardado.hoje = agora_('yyyy-MM-dd'); return guardado; }
+  // Atualizado aos poucos a cada presença, mas relido da planilha no máximo a cada 60 s (edições feitas à mão aparecem)
+  if (guardado &amp;&amp; guardado.criado &amp;&amp; Date.now() - guardado.criado &lt; CACHE_SEG * 1000) { guardado.hoje = agora_('yyyy-MM-dd'); return guardado; }
   const ctx = carregarDaPlanilha_();
+  ctx.criado = Date.now();
   cacheGravar_('ctx', ctx);
   return ctx;
+}
+
+// Presença nova entra direto na memória rápida (antes: apagava e relia 3 abas inteiras a cada aluno)
+function ctxNovaPresenca_(reg, aparelhoNovo, pinAparelho) {
+  const c = cacheLer_('ctx');
+  if (!c || !c.criado || Date.now() - c.criado &gt;= CACHE_SEG * 1000) return;
+  if (reg) {
+    c.pres.push(reg);
+    (c.porPin[reg.pin] = c.porPin[reg.pin] || []).push(reg.data);
+  }
+  const pin = reg ? reg.pin : pinAparelho;
+  if (aparelhoNovo) for (let i = 0; i &lt; c.alunos.length; i++) if (c.alunos[i].pin === pin) c.alunos[i].aparelho = aparelhoNovo;
+  cacheGravar_('ctx', c);
+}
+
+// Contador de tentativas recusadas do dia na memória rápida (a tela do professor lia a aba a cada 15 s)
+function recusadasHoje_(hoje) {
+  const cache = CacheService.getScriptCache(), chave = 'rec:' + hoje;
+  const v = cache.get(chave);
+  if (v !== null) return Number(v);
+  const shT = planilha_('Tentativas recusadas'), ultT = shT.getLastRow();
+  let n = 0;
+  if (ultT &gt; 1) {
+    const qtd = Math.min(ultT - 1, 500);
+    const col = shT.getRange(ultT - qtd + 1, 1, qtd, 1).getValues();
+    for (let i = 0; i &lt; col.length; i++) if (String(col[i][0]).slice(0, 10) === hoje) n++;
+  }
+  cache.put(chave, String(n), 21600);
+  return n;
 }
 
 function carregarDaPlanilha_() {
