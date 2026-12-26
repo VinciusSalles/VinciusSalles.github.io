@@ -346,7 +346,7 @@ function acaoProgresso_(p) {
 /* ---------- Professor ---------- */
 
 /* ---------- Relatório mensal de presença (professor) ---------- */
-// Todos os alunos com os treinos do mês, do que menos treinou para o que mais treinou.
+// Todos os alunos com os treinos do mês, do que mais treinou para o que menos treinou (quem não veio fica no fim).
 // Lê o histórico completo da aba (vale também para meses antes da virada do ano).
 function acaoRelatorio_(p) {
   exigeSenha_(p);
@@ -372,7 +372,7 @@ function acaoRelatorio_(p) {
     return { pin: a.pin, nome: a.nome, faixa: a.faixa, grau: a.grau, treinos: ds.length,
              dias: ds.map(function (d) { return Number(d.slice(8, 10)); }),
              pct: diasAula ? Math.round(100 * ds.length / diasAula) : 0 };
-  }).sort(function (x, y) { return x.treinos - y.treinos || x.nome.localeCompare(y.nome, 'pt-BR'); });
+  }).sort(function (x, y) { return y.treinos - x.treinos || x.nome.localeCompare(y.nome, 'pt-BR'); });
   const total = alunos.reduce(function (s, a) { return s + a.treinos; }, 0);
   return {
     ok: true, mes: mes, mesNome: MESES[Number(mes.slice(5, 7)) - 1] + ' de ' + mes.slice(0, 4),

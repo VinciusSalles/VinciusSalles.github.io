@@ -218,7 +218,7 @@ summary span{color:var(--xp);font-size:16px}
 
     <details id="detRel">
       <summary>Relatório mensal</summary>
-      <p style="margin-top:8px">Treinos de cada aluno no mês, do que menos treinou para o que mais treinou. Toque no nome para abrir a ficha.</p>
+      <p style="margin-top:8px">Treinos de cada aluno no mês, de quem mais treinou para quem menos treinou. Toque no nome para abrir a ficha.</p>
       <div class="relnav">
         <button type="button" class="sec" id="relAnt" aria-label="Mês anterior">‹</button>
         <b id="relMes">—</b>
@@ -1008,7 +1008,7 @@ summary span{color:var(--xp);font-size:16px}
     });
     const box = $('relLista'); box.textContent = '';
     if (!r.alunos.length){ box.appendChild(el('p', '', 'Cadastre os alunos na aba Alunos da planilha.')); return; }
-    r.alunos.forEach(a => {
+    r.alunos.slice().sort((x, y) => (y.treinos - x.treinos) || x.nome.localeCompare(y.nome, 'pt-BR')).forEach(a => {
       const d = el('div', 'rel'), cab = el('div', 'cab');
       const nb = el('button', 'nomebt', a.nome + ' ›');
       nb.type = 'button'; nb.setAttribute('aria-label', 'Abrir ficha de ' + a.nome);
