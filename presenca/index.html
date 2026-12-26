@@ -105,6 +105,17 @@ summary span{color:var(--xp);font-size:16px}
 .ficha span{display:block;font-size:13px;color:var(--mute)}
 .ficha b{display:block;font-size:17px;line-height:1.25}
 .ficha small{display:block;font-size:13px}
+.relnav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 12px}
+.relnav b{font-size:18px;text-align:center;flex:1}
+.relnav button{width:52px;min-height:48px;font-size:22px;padding:0}
+.rel{padding:10px 0;border-bottom:1px solid var(--line)}
+.rel .cab{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.rel .q{color:var(--ink);font-weight:700;white-space:nowrap;flex:0 0 auto}
+.rel .nomebt{flex:1 1 0;min-width:0}
+.rel .q.zero{color:#ff6b6b}
+.rel .fr{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:4px 0 6px}
+.rel .fr i{display:block;height:100%;border-radius:4px}
+.rel small{display:block}
 .nomebt{background:none;border:0;padding:0;margin:0;width:auto;min-height:44px;color:var(--ink);font:inherit;font-weight:700;font-size:17px;text-align:left;text-decoration:underline;text-decoration-color:#55555f;text-underline-offset:5px;cursor:pointer}
 .al .nomebt{min-height:44px;padding:0;font-size:17px}
 .semqr{text-align:center;margin:14px auto 0;max-width:420px;color:var(--ink)}
@@ -205,6 +216,19 @@ summary span{color:var(--xp);font-size:16px}
       <div id="alunosProf"></div>
     </details>
 
+    <details id="detRel">
+      <summary>Relatório mensal</summary>
+      <p style="margin-top:8px">Treinos de cada aluno no mês, do que menos treinou para o que mais treinou. Toque no nome para abrir a ficha.</p>
+      <div class="relnav">
+        <button type="button" class="sec" id="relAnt" aria-label="Mês anterior">‹</button>
+        <b id="relMes">—</b>
+        <button type="button" class="sec" id="relProx" aria-label="Próximo mês">›</button>
+      </div>
+      <div id="relResumo" class="num"></div>
+      <div id="msgRel" class="msg"></div>
+      <div id="relLista"></div>
+    </details>
+
     <details id="detProfs">
       <summary>Professores</summary>
       <p style="margin-top:8px">Toque no nome para ver a ficha e enviar a foto 3x4. Professores não marcam presença.</p>
@@ -293,7 +317,7 @@ summary span{color:var(--xp);font-size:16px}
     const txt = JSON.stringify(v);
     try { localStorage.setItem(k, txt); return; } catch(e){}
     try {
-      Object.keys(localStorage).filter(x => /^presenca_f[px]_/.test(x)).forEach(x => localStorage.removeItem(x));
+      Object.keys(localStorage).filter(x => /^presenca_(f[px]|rel)_/.test(x)).forEach(x => localStorage.removeItem(x));
       localStorage.setItem(k, txt);
     } catch(e){}
   };
@@ -785,7 +809,9 @@ summary span{color:var(--xp);font-size:16px}
       : 'Local ainda não gravado: ninguém consegue registrar. Esteja na academia e toque no botão.';
   }
 
+  let alunosProfAtual = [];
   function pintarAlunos(lista){
+    alunosProfAtual = lista;
     const box = $('alunosProf'); box.textContent = '';
     const aptos = lista.filter(a => a.p.apto).length;
     $('resumoAptos').textContent = aptos ? '· ' + plural(aptos, 'pronto', 'prontos') + ' para graduar' : '';
@@ -966,6 +992,54 @@ summary span{color:var(--xp);font-size:16px}
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && !$('vProf').classList.contains('oculto')){ ciclarQr(); manterTelaLigada(); }
   });
+
+  /* ---------------- RELATÓRIO MENSAL ---------------- */
+  let relMes = '', relMeses = [], relPedido = 0;
+  const mesHoje = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+  const somaMes = (m, n) => { let [a, b] = m.split('-').map(Number); b += n; while (b < 1){ b += 12; a--; } while (b > 12){ b -= 12; a++; } return a + '-' + String(b).padStart(2, '0'); };
+  function pintarRel(r){
+    $('relMes').textContent = r.mesNome.charAt(0).toUpperCase() + r.mesNome.slice(1);
+    relMeses = r.meses || [];
+    $('relAnt').style.visibility = relMeses.length && relMeses[0] < r.mes ? 'visible' : 'hidden';
+    $('relProx').style.visibility = r.mes < mesHoje() ? 'visible' : 'hidden';
+    const res = $('relResumo'); res.textContent = '';
+    [[r.diasAula, 'dias de aula'], [String(r.media).replace('.', ','), 'treinos por aluno'], [r.semTreino, 'sem treinar']].forEach(([n, t]) => {
+      const d = el('div'); d.append(el('b', '', String(n)), el('span', '', t)); res.appendChild(d);
+    });
+    const box = $('relLista'); box.textContent = '';
+    if (!r.alunos.length){ box.appendChild(el('p', '', 'Cadastre os alunos na aba Alunos da planilha.')); return; }
+    r.alunos.forEach(a => {
+      const d = el('div', 'rel'), cab = el('div', 'cab');
+      const nb = el('button', 'nomebt', a.nome + ' ›');
+      nb.type = 'button'; nb.setAttribute('aria-label', 'Abrir ficha de ' + a.nome);
+      nb.addEventListener('click', () => abrirFicha(alunosProfAtual.find(x => x.pin === a.pin) || { pin: a.pin, nome: a.nome }));
+      cab.append(nb, el('span', 'q' + (a.treinos ? '' : ' zero'), a.treinos ? plural(a.treinos, 'treino', 'treinos') + (r.diasAula ? ' · ' + a.pct + '%' : '') : 'Nenhum treino'));
+      d.appendChild(cab);
+      const fr = el('div', 'fr'), i = el('i');
+      i.style.width = Math.min(100, a.pct) + '%';
+      i.style.background = a.pct >= 67 ? 'var(--ok)' : a.pct >= 34 ? 'var(--xp)' : 'var(--belt)';
+      fr.appendChild(i); d.appendChild(fr);
+      if (a.dias.length) d.appendChild(el('small', '', 'Dias: ' + a.dias.join(', ')));
+      box.appendChild(d);
+    });
+  }
+  async function carregarRel(mes){
+    relMes = mes; const meu = ++relPedido;
+    const salvo = guardado('presenca_rel_' + mes);
+    if (salvo) pintarRel(salvo);
+    else { $('relMes').textContent = 'Carregando…'; $('relLista').textContent = ''; $('relResumo').textContent = ''; }
+    $('msgRel').className = 'msg';
+    try {
+      const r = await api({ acao: 'relatorio', senha, mes });
+      if (meu !== relPedido) return;   // já trocou de mês
+      if (!r.ok) throw new Error(r.erro === 'Ação inválida.' ? 'O relatório ainda não está disponível no servidor.' : r.erro);
+      guardarFicha('presenca_rel_' + mes, r);
+      pintarRel(r);
+    } catch(e){ if (meu === relPedido && !salvo) msg($('msgRel'), 'erro', e.message || 'Não consegui carregar o relatório.'); }
+  }
+  $('detRel').addEventListener('toggle', () => { if ($('detRel').open) carregarRel(relMes || mesHoje()); });
+  $('relAnt').addEventListener('click', () => carregarRel(somaMes(relMes || mesHoje(), -1)));
+  $('relProx').addEventListener('click', () => { const m = somaMes(relMes || mesHoje(), 1); if (m <= mesHoje()) carregarRel(m); });
 
   /* ---------------- ROTEAMENTO ---------------- */
   function rotear(){
