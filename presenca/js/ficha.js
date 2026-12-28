@@ -1,7 +1,7 @@
 // Ficha do atleta: desenho da faixa, barra do graduômetro, ranking, foto 3x4 e painel do aluno
-import { aparelho, api, apiPost, el, guardado, guardarFicha, ls, plural } from './base.js?v=202612272257';
-import { cardCamps, cardCurriculo, cardRitmo, linhaResultado } from './evolucao.js?v=202612272257';
-import { faixaCard } from './card.js?v=202612272257';
+import { aparelho, api, apiPost, el, guardado, guardarFicha, ls, plural } from './base.js?v=202612272259';
+import { cardCamps, cardCurriculo, cardRitmo, linhaResultado } from './evolucao.js?v=202612272259';
+import { faixaCard } from './card.js?v=202612272259';
 
 /* ---------------- FAIXA, XP E RANKING ---------------- */
 export const CORES = { branca:'#f2f0ea', cinza:'#8b8f95', amarela:'#f2c418', laranja:'#f07f1d', verde:'#2e8b3e',

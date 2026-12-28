@@ -1,6 +1,6 @@
 // Mensalidades: usada pelo professor e pela secretaria
-import { $, api, el, msg } from './base.js?v=202612272257';
-import { senha } from './professor.js?v=202612272257';
+import { $, api, el, msg } from './base.js?v=202612272259';
+import { senha } from './professor.js?v=202612272259';
 
 /* ---------------- MENSALIDADES ---------------- */
 export const SIT = { pago:'Pago', aberto:'Em aberto', avencer:'A vencer', isento:'Isento', semcobranca:'Sem cobrança' };

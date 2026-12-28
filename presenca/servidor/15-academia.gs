@@ -138,7 +138,7 @@ function acaoMeta_(p) {
   return comTrava_(function () {
     const a = alunoNoCelular_(carregarDaPlanilha_(), p), txt = String(p.meta || '').trim(), n = /^\d{1,2}$/.test(txt) ? Number(txt) : 0;
     if (txt && (n < 1 || n > 31)) throw new Error('Escolha de 1 a 31 treinos ou deixe em branco.');
-    planilha_('Alunos').getRange(a.linha, 13).setValue(n || '');
+    gravarNoAluno_(a, 'meta', n || '');
     limparCache_();
     return acaoProgresso_(p);
   });
@@ -237,7 +237,7 @@ function acaoCardMenor_(p) {
   exigeSenha_(p);
   return comTrava_(function () {
     const a = alunoPorId_(carregarDaPlanilha_(), String(p.id || ''));
-    planilha_('Alunos').getRange(a.linha, 14).setValue(String(p.liberar) === '1' ? 'S' : '');
+    gravarNoAluno_(a, 'cardOk', String(p.liberar) === '1' ? 'S' : '');
     limparCache_();
     return acaoEquipe_(p);
   });

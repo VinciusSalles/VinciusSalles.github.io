@@ -1,8 +1,8 @@
 // Tela do professor: login, QR Code, presentes, progresso, fichas, graduação, cartaz e professores
-import { $, api, el, guardado, guardar, guardarFicha, ls, mostrar, msg, plural, posicao } from './base.js?v=202612272257';
-import { barraXp, cardFicha, cardProgresso, cardRanking, desenhoFaixa, norm, setFotoAtual } from './ficha.js?v=202612272257';
-import { pintarEvento, pintarSumidos } from './academia.js?v=202612272257';
-import { pintarMen } from './mensalidades.js?v=202612272257';
+import { $, api, el, guardado, guardar, guardarFicha, ls, mostrar, msg, plural, posicao } from './base.js?v=202612272259';
+import { barraXp, cardFicha, cardProgresso, cardRanking, desenhoFaixa, norm, setFotoAtual } from './ficha.js?v=202612272259';
+import { pintarEvento, pintarSumidos } from './academia.js?v=202612272259';
+import { pintarMen } from './mensalidades.js?v=202612272259';
 
 /* ---------------- PROFESSOR ---------------- */
 export let senha = ls.get('presenca_senha') || '';

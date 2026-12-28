@@ -1,6 +1,6 @@
 // Evolução do aluno: sequência, meta, medalhas, currículo e próximos campeonatos
-import { $, aparelho, api, bot, campo, dataBr, el, guardar, msg, plural } from './base.js?v=202612272257';
-import { painelAluno } from './ficha.js?v=202612272257';
+import { $, aparelho, api, bot, campo, dataBr, el, guardar, msg, plural } from './base.js?v=202612272259';
+import { painelAluno } from './ficha.js?v=202612272259';
 
 /* ---------------- RITMO, CURRÍCULO E CAMPEONATOS (ALUNO) ---------------- */
 // Envia algo do aluno e redesenha a ficha com a resposta

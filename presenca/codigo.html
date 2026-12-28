@@ -50,6 +50,13 @@ const CONFIG_PADRAO = [
   ['SENHA_SECRETARIA', '', 'Senha de quem só confirma mensalidades. Vazio = sem acesso de secretaria. Use uma diferente da do professor']
 ];
 
+// Colunas da aba Alunos achadas pelo título (podem mudar de lugar; não mude o texto do título)
+const COLUNAS_ALUNO = {
+  venc: 'Dia do vencimento (vazio = padrão)',
+  isento: 'Isento de mensalidade (S)',
+  meta: 'Meta de treinos por mês (o aluno escolhe)',
+  cardOk: 'Card do Instagram liberado para menor (S)'
+};
 const ABAS_EXTRA = {
   Avisos: ['ID', 'Aviso', 'Mostrar até', 'Criado em', 'Situação'],
   Campeonatos: ['ID', 'Data', 'Nome', 'Local', 'Inscrição até', 'Link', 'Situação'],
@@ -62,20 +69,15 @@ const ABAS_EXTRA = {
 function configurar() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-  // Atualização: não escreve por cima se as colunas novas (K a N) já tiverem outro uso
-  const jaTem = ss.getSheetByName('Alunos');
-  if (jaTem) {
-    const cab = jaTem.getRange(1, 11, 1, 4).getValues()[0], esperado = [/^Dia do vencimento/, /^Isento/, /^Meta de treinos/, /^Card do Instagram/];
-    cab.forEach(function (c, i) {
-      if (String(c).trim() &amp;&amp; !esperado[i].test(String(c))) throw new Error('A coluna ' + 'KLMN'[i] + ' da aba Alunos já é usada para: ' + c);
-    });
-  }
-
   const alunos = aba_(ss, 'Alunos', ['Nome', 'Código (PIN)', 'Aparelho (não mexa — apague só se o aluno trocar de celular)',
     'Faixa', 'Grau', 'Data da última graduação (dd/mm/aaaa)', 'Treinos extras (de antes do sistema)',
-    'Data de nascimento (dd/mm/aaaa)', 'Sexo (M/F)', 'Peso com kimono (kg)',
-    'Dia do vencimento (vazio = padrão)', 'Isento de mensalidade (S)',
-    'Meta de treinos por mês (o aluno escolhe)', 'Card do Instagram liberado para menor (S)']);
+    'Data de nascimento (dd/mm/aaaa)', 'Sexo (M/F)', 'Peso com kimono (kg)']);
+  // Colunas novas entram depois da última que já existe, sem escrever por cima de nada
+  const cab = alunos.getDataRange().getValues()[0].map(function (c) { return String(c).trim(); });
+  let livre = cab.length;
+  Object.keys(COLUNAS_ALUNO).forEach(function (k) {
+    if (cab.indexOf(COLUNAS_ALUNO[k]) &lt; 0) alunos.getRange(1, ++livre).setValue(COLUNAS_ALUNO[k]).setFontWeight('bold');
+  });
   alunos.getRange('B:C').setNumberFormat('@');
   alunos.getRange('F:F').setNumberFormat('@');
   alunos.getRange('H:I').setNumberFormat('@');
@@ -760,6 +762,8 @@ function carregarDaPlanilha_() {
 
   const al = planilha_('Alunos').getDataRange().getValues();
   const alunos = [];
+  const cabAl = al[0].map(function (c) { return String(c).trim(); });
+  const extra = function (i, k) { const c = cabAl.indexOf(COLUNAS_ALUNO[k]); return c &lt; 0 ? '' : al[i][c]; };
   for (let i = 1; i &lt; al.length; i++) {
     const pin = String(al[i][1] || '').trim();
     if (!pin || !String(al[i][0] || '').trim()) continue;   // linha sem nome = código reservado, ainda sem aluno
@@ -768,8 +772,8 @@ function carregarDaPlanilha_() {
       aparelho: String(al[i][2] || '').trim(), faixa: String(al[i][3] || '').trim(), grau: int_(al[i][4]),
       desde: parseData_(al[i][5]), extras: int_(al[i][6]), id: idPublico_(pin),
       nascimento: parseData_(al[i][7]), sexo: String(al[i][8] || '').trim().toUpperCase().charAt(0),
-      peso: num_(al[i][9]), venc: diaVenc_(al[i][10]), isento: /^s/i.test(String(al[i][11] || '').trim()),
-      meta: Math.min(31, Math.max(0, int_(al[i][12]))), cardOk: /^s/i.test(String(al[i][13] || '').trim())
+      peso: num_(al[i][9]), venc: diaVenc_(extra(i, 'venc')), isento: /^s/i.test(String(extra(i, 'isento') || '').trim()),
+      meta: Math.min(31, Math.max(0, int_(extra(i, 'meta')))), cardOk: /^s/i.test(String(extra(i, 'cardOk') || '').trim())
     });
   }
 
@@ -1211,6 +1215,13 @@ function lembreteMensalidade_(ctx, a) {
   return (nomes.length &gt; 1 ? 'Suas mensalidades de ' + lista + ' estão' : 'Sua mensalidade de ' + lista + ' está') + ' em aberto. Se já pagou, ' + fim;
 }
 
+function gravarNoAluno_(a, campo, valor) {
+  const sh = planilha_('Alunos'), cab = sh.getDataRange().getValues()[0].map(function (c) { return String(c).trim(); });
+  const c = cab.indexOf(COLUNAS_ALUNO[campo]);
+  if (c &lt; 0) throw new Error('Falta a coluna "' + COLUNAS_ALUNO[campo] + '" na aba Alunos. Rode "configurar" no Apps Script.');
+  sh.getRange(a.linha, c + 1).setValue(valor);
+}
+
 function alunoPorId_(ctx, id) {
   for (let i = 0; i &lt; ctx.alunos.length; i++) if (ctx.alunos[i].id === id) return ctx.alunos[i];
   throw new Error('Aluno não encontrado.');
@@ -1262,7 +1273,8 @@ function acaoMensalidadeAluno_(p) {
     const txt = String(p.dia || '').trim(), dia = /^\d{1,2}$/.test(txt) ? diaVenc_(txt) : 0;
     if (txt &amp;&amp; !dia) throw new Error('Use um dia de 1 a 31 ou deixe em branco.');
     const a = alunoPorId_(carregarDaPlanilha_(), String(p.id || ''));
-    planilha_('Alunos').getRange(a.linha, 11, 1, 2).setValues([[dia || '', String(p.isento) === '1' ? 'S' : '']]);
+    gravarNoAluno_(a, 'venc', dia || '');
+    gravarNoAluno_(a, 'isento', String(p.isento) === '1' ? 'S' : '');
     limparCache_();
   } finally { lock.releaseLock(); }
   return acaoMensalidades_(p);
@@ -1408,7 +1420,7 @@ function acaoMeta_(p) {
   return comTrava_(function () {
     const a = alunoNoCelular_(carregarDaPlanilha_(), p), txt = String(p.meta || '').trim(), n = /^\d{1,2}$/.test(txt) ? Number(txt) : 0;
     if (txt &amp;&amp; (n &lt; 1 || n &gt; 31)) throw new Error('Escolha de 1 a 31 treinos ou deixe em branco.');
-    planilha_('Alunos').getRange(a.linha, 13).setValue(n || '');
+    gravarNoAluno_(a, 'meta', n || '');
     limparCache_();
     return acaoProgresso_(p);
   });
@@ -1507,7 +1519,7 @@ function acaoCardMenor_(p) {
   exigeSenha_(p);
   return comTrava_(function () {
     const a = alunoPorId_(carregarDaPlanilha_(), String(p.id || ''));
-    planilha_('Alunos').getRange(a.linha, 14).setValue(String(p.liberar) === '1' ? 'S' : '');
+    gravarNoAluno_(a, 'cardOk', String(p.liberar) === '1' ? 'S' : '');
     limparCache_();
     return acaoEquipe_(p);
   });

@@ -86,6 +86,13 @@ function lembreteMensalidade_(ctx, a) {
   return (nomes.length > 1 ? 'Suas mensalidades de ' + lista + ' estão' : 'Sua mensalidade de ' + lista + ' está') + ' em aberto. Se já pagou, ' + fim;
 }
 
+function gravarNoAluno_(a, campo, valor) {
+  const sh = planilha_('Alunos'), cab = sh.getDataRange().getValues()[0].map(function (c) { return String(c).trim(); });
+  const c = cab.indexOf(COLUNAS_ALUNO[campo]);
+  if (c < 0) throw new Error('Falta a coluna "' + COLUNAS_ALUNO[campo] + '" na aba Alunos. Rode "configurar" no Apps Script.');
+  sh.getRange(a.linha, c + 1).setValue(valor);
+}
+
 function alunoPorId_(ctx, id) {
   for (let i = 0; i < ctx.alunos.length; i++) if (ctx.alunos[i].id === id) return ctx.alunos[i];
   throw new Error('Aluno não encontrado.');
@@ -137,7 +144,8 @@ function acaoMensalidadeAluno_(p) {
     const txt = String(p.dia || '').trim(), dia = /^\d{1,2}$/.test(txt) ? diaVenc_(txt) : 0;
     if (txt && !dia) throw new Error('Use um dia de 1 a 31 ou deixe em branco.');
     const a = alunoPorId_(carregarDaPlanilha_(), String(p.id || ''));
-    planilha_('Alunos').getRange(a.linha, 11, 1, 2).setValues([[dia || '', String(p.isento) === '1' ? 'S' : '']]);
+    gravarNoAluno_(a, 'venc', dia || '');
+    gravarNoAluno_(a, 'isento', String(p.isento) === '1' ? 'S' : '');
     limparCache_();
   } finally { lock.releaseLock(); }
   return acaoMensalidades_(p);

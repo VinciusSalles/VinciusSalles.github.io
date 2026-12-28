@@ -40,6 +40,13 @@ const CONFIG_PADRAO = [
   ['SENHA_SECRETARIA', '', 'Senha de quem só confirma mensalidades. Vazio = sem acesso de secretaria. Use uma diferente da do professor']
 ];
 
+// Colunas da aba Alunos achadas pelo título (podem mudar de lugar; não mude o texto do título)
+const COLUNAS_ALUNO = {
+  venc: 'Dia do vencimento (vazio = padrão)',
+  isento: 'Isento de mensalidade (S)',
+  meta: 'Meta de treinos por mês (o aluno escolhe)',
+  cardOk: 'Card do Instagram liberado para menor (S)'
+};
 const ABAS_EXTRA = {
   Avisos: ['ID', 'Aviso', 'Mostrar até', 'Criado em', 'Situação'],
   Campeonatos: ['ID', 'Data', 'Nome', 'Local', 'Inscrição até', 'Link', 'Situação'],
@@ -52,20 +59,15 @@ const ABAS_EXTRA = {
 function configurar() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-  // Atualização: não escreve por cima se as colunas novas (K a N) já tiverem outro uso
-  const jaTem = ss.getSheetByName('Alunos');
-  if (jaTem) {
-    const cab = jaTem.getRange(1, 11, 1, 4).getValues()[0], esperado = [/^Dia do vencimento/, /^Isento/, /^Meta de treinos/, /^Card do Instagram/];
-    cab.forEach(function (c, i) {
-      if (String(c).trim() && !esperado[i].test(String(c))) throw new Error('A coluna ' + 'KLMN'[i] + ' da aba Alunos já é usada para: ' + c);
-    });
-  }
-
   const alunos = aba_(ss, 'Alunos', ['Nome', 'Código (PIN)', 'Aparelho (não mexa — apague só se o aluno trocar de celular)',
     'Faixa', 'Grau', 'Data da última graduação (dd/mm/aaaa)', 'Treinos extras (de antes do sistema)',
-    'Data de nascimento (dd/mm/aaaa)', 'Sexo (M/F)', 'Peso com kimono (kg)',
-    'Dia do vencimento (vazio = padrão)', 'Isento de mensalidade (S)',
-    'Meta de treinos por mês (o aluno escolhe)', 'Card do Instagram liberado para menor (S)']);
+    'Data de nascimento (dd/mm/aaaa)', 'Sexo (M/F)', 'Peso com kimono (kg)']);
+  // Colunas novas entram depois da última que já existe, sem escrever por cima de nada
+  const cab = alunos.getDataRange().getValues()[0].map(function (c) { return String(c).trim(); });
+  let livre = cab.length;
+  Object.keys(COLUNAS_ALUNO).forEach(function (k) {
+    if (cab.indexOf(COLUNAS_ALUNO[k]) < 0) alunos.getRange(1, ++livre).setValue(COLUNAS_ALUNO[k]).setFontWeight('bold');
+  });
   alunos.getRange('B:C').setNumberFormat('@');
   alunos.getRange('F:F').setNumberFormat('@');
   alunos.getRange('H:I').setNumberFormat('@');

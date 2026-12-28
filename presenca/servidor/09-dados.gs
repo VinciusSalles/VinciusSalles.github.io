@@ -55,6 +55,8 @@ function carregarDaPlanilha_() {
 
   const al = planilha_('Alunos').getDataRange().getValues();
   const alunos = [];
+  const cabAl = al[0].map(function (c) { return String(c).trim(); });
+  const extra = function (i, k) { const c = cabAl.indexOf(COLUNAS_ALUNO[k]); return c < 0 ? '' : al[i][c]; };
   for (let i = 1; i < al.length; i++) {
     const pin = String(al[i][1] || '').trim();
     if (!pin || !String(al[i][0] || '').trim()) continue;   // linha sem nome = código reservado, ainda sem aluno
@@ -63,8 +65,8 @@ function carregarDaPlanilha_() {
       aparelho: String(al[i][2] || '').trim(), faixa: String(al[i][3] || '').trim(), grau: int_(al[i][4]),
       desde: parseData_(al[i][5]), extras: int_(al[i][6]), id: idPublico_(pin),
       nascimento: parseData_(al[i][7]), sexo: String(al[i][8] || '').trim().toUpperCase().charAt(0),
-      peso: num_(al[i][9]), venc: diaVenc_(al[i][10]), isento: /^s/i.test(String(al[i][11] || '').trim()),
-      meta: Math.min(31, Math.max(0, int_(al[i][12]))), cardOk: /^s/i.test(String(al[i][13] || '').trim())
+      peso: num_(al[i][9]), venc: diaVenc_(extra(i, 'venc')), isento: /^s/i.test(String(extra(i, 'isento') || '').trim()),
+      meta: Math.min(31, Math.max(0, int_(extra(i, 'meta')))), cardOk: /^s/i.test(String(extra(i, 'cardOk') || '').trim())
     });
   }
 
