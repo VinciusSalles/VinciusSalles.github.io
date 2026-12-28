@@ -8,7 +8,8 @@ p{color:#a19f99}.ok{color:#2fb36d;font-weight:700;min-height:24px}</style></head
 <h1 style="margin:0 0 6px">Código do servidor (Code.gs)</h1>
 <p>Toque no botão para copiar o código inteiro. Depois cole no editor do Apps Script, no lugar do código antigo.</p>
 <button id="b">Copiar código</button><div class="ok" id="m"></div>
-<textarea id="t" readonly>/**
+<textarea id="t" readonly>// ==== Configuração: constantes, valores padrão da aba Config, instalação (configurar) e tabela do graduômetro ====
+/**
  * PRESENÇA POR QR CODE + GPS + RANKING + XP — servidor (Google Apps Script)
  * ------------------------------------------------------------------------
  * Primeira instalação:
@@ -142,6 +143,7 @@ function aba_(ss, nome, cabecalho) {
   return sh;
 }
 
+// ==== API: recebe os pedidos do site (doGet/doPost) e chama a ação certa ====
 /* ===================== API ===================== */
 
 function doGet(e) {
@@ -188,6 +190,7 @@ function doPost(e) {
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
+// ==== Fotos 3x4: envio e leitura (com memória rápida de 6 h) ====
 function acaoFoto_(p) {
   const pin = String(p.pin || '').trim();
   const foto = String(p.foto || '');
@@ -238,6 +241,7 @@ function fotoDe_(pin) {
   return foto;
 }
 
+// ==== Presença do aluno pelo QR Code e "minha ficha" ====
 /* ---------- Aluno registra presença ---------- */
 
 function acaoPresenca_(p) {
@@ -345,6 +349,7 @@ function acaoProgresso_(p) {
 
 /* ---------- Professor ---------- */
 
+// ==== Relatório mensal de presença (professor) ====
 /* ---------- Relatório mensal de presença (professor) ---------- */
 // Todos os alunos com os treinos do mês, do que mais treinou para o que menos treinou (quem não veio fica no fim).
 // Lê o histórico completo da aba (vale também para meses antes da virada do ano).
@@ -383,6 +388,7 @@ function acaoRelatorio_(p) {
   };
 }
 
+// ==== Ações do professor: senha, QR Code, lista da aula, local, presença manual ====
 function exigeSenha_(p) {
   const senha = String(lerConfig_().SENHA_PROFESSOR || '');
   if (!senha || String(p.senha || '') !== senha) throw new Error('Senha do professor incorreta.');
@@ -451,6 +457,7 @@ function acaoPresencaManual_(p) {
   }
 }
 
+// ==== Pedido de presença sem QR Code (função antiga, fora do site; mantida para não quebrar nada) ====
 /* ---------- Pedido de presença sem QR Code (o professor confirma) ---------- */
 
 function acaoPedir_(p) {
@@ -552,6 +559,8 @@ function pedidosPendentes_(hoje) {
 }
 
 // Professor desliga o celular do aluno (trocou de aparelho): o próximo celular que marcar presença fica ligado
+
+// ==== Ações do professor sobre alunos e professores: liberar celular, professores, QR fixo, ficha, graduar ====
 function acaoLiberarCelular_(p) {
   exigeSenha_(p);
   const ctx = carregarDaPlanilha_();
@@ -645,6 +654,7 @@ function acaoGraduar_(p) {
   }
 }
 
+// ==== Dados: leitura da planilha, memória rápida do contexto e busca de aluno ====
 /* ===================== Gamificação: XP, graduação e ranking ===================== */
 
 function carregar_() {
@@ -745,6 +755,7 @@ function indiceGrad_(grads, a) {
   return -1;
 }
 
+// ==== Graduômetro: progresso, ranking, identificador público e ficha do colega ====
 function progresso_(ctx, a) {
   const xpPor = Math.max(1, int_(ctx.cfg.XP_POR_TREINO || 10));
   const idx = indiceGrad_(ctx.grads, a);
@@ -847,6 +858,7 @@ function painelAluno_(ctx, a) {
   };
 }
 
+// ==== Ficha do atleta: idade e peso pelas tabelas da IBJJF ====
 /* ===================== Ficha do atleta: idade e peso (tabelas IBJJF) ===================== */
 
 // Categoria de idade IBJJF: idade = ano atual - ano de nascimento (não importa o dia do aniversário)
@@ -922,6 +934,7 @@ function mesesEntre_(de, ate) {
   return Math.max(0, m);
 }
 
+// ==== Memória rápida (CacheService) ====
 /* ===================== Memória rápida (cache) ===================== */
 // Guarda os dados já lidos da planilha por até 60 s. Toda gravação feita pelo app limpa a memória na hora.
 // Edições feitas direto na planilha aparecem em até 1 minuto.
@@ -953,6 +966,7 @@ function limparCache_() {
   try { CacheService.getScriptCache().removeAll(['ctx:n', 'cfg:n', 'prof:n']); } catch (e) {}
 }
 
+// ==== Utilitários: segredo, token, horário, distância, configuração, datas ====
 /* ===================== Utilitários ===================== */
 
 let segredoMemo_ = null;   // lido uma vez por requisição (ler a cada uso deixava tudo lento)
