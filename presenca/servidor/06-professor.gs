@@ -1,7 +1,20 @@
 // ==== Ações do professor: senha, QR Code, lista da aula, local, presença manual ====
 function exigeSenha_(p) {
-  const senha = String(lerConfig_().SENHA_PROFESSOR || '');
-  if (!senha || String(p.senha || '') !== senha) throw new Error('Senha do professor incorreta.');
+  if (!ehProfessor_(p)) throw new Error('Senha do professor incorreta.');
+}
+function ehProfessor_(p) {
+  const s = String(p.senha || '');
+  return !!s && (s === String(lerConfig_().SENHA_PROFESSOR || '') || ehDev_(p));
+}
+
+// Desenvolvedor: tudo do professor e mais o WhatsApp dos sumidos.
+// A senha fica nas Propriedades do script (SENHA_DEV), fora da planilha. Vazia, ou igual à de outro acesso = desligado.
+let devMemo_ = null;
+function ehDev_(p) {
+  const s = String(p.senha || ''), cfg = lerConfig_();
+  if (!s || s === String(cfg.SENHA_PROFESSOR || '') || s === String(cfg.SENHA_SECRETARIA || '')) return false;
+  if (devMemo_ === null) devMemo_ = String(PropertiesService.getScriptProperties().getProperty('SENHA_DEV') || '').trim();
+  return s === devMemo_;
 }
 
 function acaoToken_(p) {
@@ -27,7 +40,7 @@ function acaoLista_(p) {
     localDefinido: !!ctx.cfg.LAT && !!ctx.cfg.LNG, raio: Number(ctx.cfg.RAIO_M || 80),
     mesNome: MESES[Number(mes.slice(5, 7)) - 1],
     rankingMes: publico_(ranking_(ctx, mes), '', true), rankingGeral: publico_(ranking_(ctx, ''), '', true),
-    alunos: alunos, sumidos: sumidos_(ctx), aniversarios: aniversarios_(ctx),
+    alunos: alunos, sumidos: ehDev_(p) ? sumidosComZap_(ctx) : sumidos_(ctx), aniversarios: aniversarios_(ctx),
     resPend: lerExtra_().res.filter(function (x) { return x.sit === 'pendente'; }).length,
     pedidos: []   // pedido de confirmação foi removido do site; não lê mais a aba Pedidos
   };

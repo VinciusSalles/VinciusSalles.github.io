@@ -1,7 +1,7 @@
 // Tela do aluno ao ler o QR Code: confirma a presença com GPS
-import { $, aparelho, api, guardado, ls, mostrar, msg, posicao } from './base.js?v=202612272259';
-import { painelAluno } from './ficha.js?v=202612272259';
-import { aoDigitar } from './inicio.js?v=202612272259';
+import { $, aparelho, api, guardado, ls, mostrar, msg, posicao } from './base.js?v=202612282101';
+import { painelAluno } from './ficha.js?v=202612282101';
+import { aoDigitar } from './inicio.js?v=202612282101';
 
 /* ---------------- ALUNO ---------------- */
 export const token = new URLSearchParams(location.search).get('t');

@@ -39,7 +39,7 @@ function lerProfessores_() {
 
 function acaoProfessores_(p) {
   const lista = lerProfessores_();
-  const ehProf = !!p.senha && String(p.senha) === String(lerConfig_().SENHA_PROFESSOR || '');
+  const ehProf = ehProfessor_(p);
   return { ok: true, professores: lista.map(function (x) {
     if (ehProf) return x;
     const o = Object.assign({}, x); delete o.nascimento; delete o.peso; delete o.faixaPeso; delete o.desde; return o;

@@ -180,6 +180,13 @@ function sumidos_(ctx) {
     return { pin: a.pin, nome: a.nome, dias: diasEntre_(u, ctx.hoje), aulas: aulas.filter(function (d) { return d > u; }).length };
   }).filter(function (x) { return x && x.dias >= lim && x.aulas >= 3; }).sort(function (x, y) { return y.dias - x.dias; });
 }
+// O número só sai do servidor no acesso do desenvolvedor
+function sumidosComZap_(ctx) {
+  return sumidos_(ctx).map(function (x) {
+    const a = acharAluno_(ctx, x.pin), idade = ficha_(ctx, a).idade;
+    return Object.assign({}, x, { zap: a.zap || '', menor: idade !== null && idade < 18 });
+  });
+}
 function aniversarios_(ctx) {
   const mes = ctx.hoje.slice(5, 7);
   return ctx.alunos.filter(function (a) { return a.nascimento && a.nascimento.slice(5, 7) === mes; })

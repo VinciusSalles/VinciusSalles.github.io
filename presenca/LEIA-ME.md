@@ -15,6 +15,7 @@ O sistema é dividido em blocos. Cada bloco cuida de uma parte só, e as partes 
 | `js/inicio.js` | Tela inicial: "Minha ficha" pelo código e lista de professores |
 | `js/professor.js` | Tela do professor: QR Code, presentes, progresso, fichas, graduação, cartaz e professores |
 | `js/relatorio.js` | Relatório mensal de presença |
+| `js/painel.js` | Painel do professor: ativos, faixa, idade, frequência, alunos novos e quem está treinando menos |
 | `js/evolucao.js` | Na ficha do aluno: sequência, meta do mês, medalhas, currículo e próximos campeonatos |
 | `js/card.js` | Card para Instagram, desenhado no próprio celular do aluno |
 | `js/academia.js` | Ferramentas do professor: sentindo falta, aniversários, evento de graduação, mural, campeonatos e cards de menores |
@@ -42,6 +43,7 @@ Os blocos ficam em `servidor/` e rodam na ordem do número:
 | `13-util.gs` | Utilitários (segredo, horário, distância, datas) |
 | `14-mensalidades.gs` | Mensalidades, vencimento por aluno e lembrete |
 | `15-academia.gs` | Mural, campeonatos, currículo, sequência, medalhas, meta e card |
+| `16-painel.gs` | Dados do painel do professor |
 
 No Apps Script, todos os arquivos de um projeto funcionam como um só. Por isso dá para colar os blocos como arquivos separados, ou colar tudo junto num arquivo só, como já se faz hoje.
 
@@ -57,6 +59,12 @@ Ele faz duas coisas:
 
 - junta os blocos do servidor na página `codigo.html`, que tem o botão "Copiar código" para colar no Apps Script;
 - atualiza a versão (`?v=`) dos arquivos do site, para o celular não misturar arquivos velhos e novos.
+
+## Acesso do desenvolvedor
+
+Entra pela mesma tela do professor, com senha própria. Vê tudo o que o professor vê e também o botão de WhatsApp em "Sentindo falta". O servidor só envia os números nesse acesso.
+
+A senha não fica na planilha. No Apps Script, vá em Configurações do projeto → Propriedades do script e crie `SENHA_DEV`, com uma senha diferente das outras. Sem essa propriedade, o acesso fica desligado.
 
 ## Instalar em outra escola
 

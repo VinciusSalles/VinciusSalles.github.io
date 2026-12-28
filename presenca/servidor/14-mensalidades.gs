@@ -5,7 +5,7 @@
 
 function quemE_(p) {
   const cfg = lerConfig_(), s = String(p.senha || '');
-  if (s && s === String(cfg.SENHA_PROFESSOR || '')) return 'professor';
+  if (ehProfessor_(p)) return 'professor';
   if (s && s === String(cfg.SENHA_SECRETARIA || '')) return 'secretaria';
   throw new Error('Senha incorreta.');
 }

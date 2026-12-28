@@ -76,6 +76,12 @@ function int_(v) {
   const n = parseInt(String(v == null ? '' : v).replace(/[^\d-]/g, ''), 10);
   return isFinite(n) ? n : 0;
 }
+// Telefone brasileiro com DDD, no formato do WhatsApp (55 + DDD + número). Incompleto = vazio
+function foneBr_(v) {
+  let n = String(v == null ? '' : v).replace(/\D/g, '').replace(/^0+/, '');
+  if (n.length === 10 || n.length === 11) n = '55' + n;
+  return /^55\d{10,11}$/.test(n) ? n : '';
+}
 function intOuNulo_(v) { return String(v == null ? '' : v).trim() === '' ? null : int_(v); }
 
 function parseData_(v) {

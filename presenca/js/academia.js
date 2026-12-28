@@ -1,7 +1,7 @@
 // Ferramentas do professor: sentindo falta, aniversários, evento de graduação, mural, campeonatos e cards de menores
-import { $, api, bot, campo, dataBr, el, guardado, guardar, msg, plural } from './base.js?v=202612272259';
-import { infoCamp, linhaResultado } from './evolucao.js?v=202612272259';
-import { abrirFicha, alunosProfAtual, senha } from './professor.js?v=202612272259';
+import { $, api, bot, campo, dataBr, el, guardado, guardar, msg, plural } from './base.js?v=202612282101';
+import { infoCamp, linhaResultado } from './evolucao.js?v=202612282101';
+import { abrirFicha, alunosProfAtual, senha } from './professor.js?v=202612282101';
 
 /* ---------------- FERRAMENTAS DO PROFESSOR ---------------- */
 export function pintarSumidos(r){
@@ -13,10 +13,23 @@ export function pintarSumidos(r){
   s.forEach(x => {
     const d = el('div', 'it');
     d.append(bot('nomebt', x.nome + ' ›', () => abrirFicha(alunosProfAtual.find(a => a.pin === x.pin) || x)), el('div', 'sub', x.dias + ' dias sem treinar, ' + plural(x.aulas, 'aula perdida', 'aulas perdidas')));
+    if ('zap' in x) d.appendChild(linhaZap(x));   // só vem do servidor no acesso do desenvolvedor
     bs.appendChild(d);
   });
   if (!n.length) bn.appendChild(el('p', '', 'Nenhum aniversário neste mês.'));
   n.forEach(x => { const d = el('div', 'it'), c = el('div', 'cab'); c.append(el('b', '', x.nome), el('span', x.hoje ? 'lugar Ouro' : 'sub', x.hoje ? 'É hoje!' : 'dia ' + x.dia)); d.appendChild(c); bn.appendChild(d); });
+}
+// Abre a conversa com a mensagem pronta; quem envia é a pessoa, no próprio WhatsApp
+export function linhaZap(x){
+  if (!x.zap) return el('div', 'sub', 'Sem WhatsApp com DDD na planilha');
+  const nome = x.nome.split(' ')[0], a = el('a', 'zap', 'Chamar no WhatsApp');
+  const texto = x.menor
+    ? 'Oi! Aqui é da equipe de jiu-jitsu. Sentimos falta de ' + nome + ' nos treinos. Está tudo bem? Esperamos vocês no tatame. Oss!'
+    : 'Oi, ' + nome + '! Aqui é da equipe de jiu-jitsu. Sentimos sua falta nos treinos. Está tudo bem? Esperamos você no tatame. Oss!';
+  a.href = 'https://wa.me/' + x.zap + '?text=' + encodeURIComponent(texto);
+  a.target = '_blank'; a.rel = 'noopener noreferrer';
+  a.setAttribute('aria-label', 'Chamar ' + x.nome + ' no WhatsApp');
+  return a;
 }
 // Prontos já vêm marcados; o que o professor muda fica guardado neste aparelho
 export function pintarEvento(){

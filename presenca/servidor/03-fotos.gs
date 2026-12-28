@@ -5,7 +5,7 @@ function acaoFoto_(p) {
   if (!/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(foto)) throw new Error('Formato de foto inválido.');
   if (foto.length > 48000) throw new Error('Foto grande demais.');
   const ctx = carregar_();
-  const professor = !!p.senha && String(p.senha) === String(ctx.cfg.SENHA_PROFESSOR || '');
+  const professor = ehProfessor_(p);
   const ehFotoDeProfessor = /^P\d+$/.test(pin);
   if (ehFotoDeProfessor && !professor) throw new Error('Só o professor pode enviar foto de professor.');
   const a = ehFotoDeProfessor ? null : acharAluno_(ctx, pin);

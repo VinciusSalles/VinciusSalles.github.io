@@ -22,6 +22,7 @@ function doGet(e) {
       case 'professores': out = acaoProfessores_(p); break;
       case 'fichaPublica': out = acaoFichaPublica_(p); break;
       case 'relatorio':    out = acaoRelatorio_(p); break;
+      case 'painel':       out = acaoPainel_(p); break;
       case 'mensalidades':     out = acaoMensalidades_(p); break;
       case 'mensalidadePagar': out = acaoMensalidadePagar_(p); break;
       case 'mensalidadeAluno': out = acaoMensalidadeAluno_(p); break;

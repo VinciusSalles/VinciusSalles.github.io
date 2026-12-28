@@ -1,6 +1,6 @@
 // Card para Instagram: desenha a imagem no próprio celular, para o aluno compartilhar ou baixar
-import { $, bot, dataBr, el, guardado, guardar, msg } from './base.js?v=202612272259';
-import { corFaixa, norm } from './ficha.js?v=202612272259';
+import { $, bot, dataBr, el, guardado, guardar, msg } from './base.js?v=202612282101';
+import { corFaixa, norm } from './ficha.js?v=202612282101';
 
 /* ---------------- CARD PARA INSTAGRAM ---------------- */
 export function faixaCard(k, nome){
