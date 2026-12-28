@@ -86,6 +86,7 @@ function acaoGraduar_(p) {
     limparCache_();
     planilha_('Historico de graduacoes').appendRow([agora_('yyyy-MM-dd'), a.nome, a.pin,
       nomeGrad_(atual.faixa, atual.grau), nomeGrad_(prox.faixa, prox.grau)]);
+    limparExtra_();
     return { ok: true, nome: a.nome, nova: nomeGrad_(prox.faixa, prox.grau) };
   } finally {
     lock.releaseLock();

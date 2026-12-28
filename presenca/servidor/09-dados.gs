@@ -18,6 +18,9 @@ function ctxNovaPresenca_(reg, aparelhoNovo, pinAparelho) {
   if (reg) {
     c.pres.push(reg);
     (c.porPin[reg.pin] = c.porPin[reg.pin] || []).push(reg.data);
+    if (c.datas) (c.datas[reg.pin] = c.datas[reg.pin] || {})[reg.data] = 1;
+    if (c.ultimo) c.ultimo[reg.pin] = reg.data;
+    if (c.entrada && !c.entrada[reg.pin]) c.entrada[reg.pin] = reg.data;
   }
   const pin = reg ? reg.pin : pinAparelho;
   if (aparelhoNovo) for (let i = 0; i < c.alunos.length; i++) if (c.alunos[i].pin === pin) c.alunos[i].aparelho = aparelhoNovo;
@@ -60,7 +63,8 @@ function carregarDaPlanilha_() {
       aparelho: String(al[i][2] || '').trim(), faixa: String(al[i][3] || '').trim(), grau: int_(al[i][4]),
       desde: parseData_(al[i][5]), extras: int_(al[i][6]), id: idPublico_(pin),
       nascimento: parseData_(al[i][7]), sexo: String(al[i][8] || '').trim().toUpperCase().charAt(0),
-      peso: num_(al[i][9])
+      peso: num_(al[i][9]), venc: diaVenc_(al[i][10]), isento: /^s/i.test(String(al[i][11] || '').trim()),
+      meta: Math.min(31, Math.max(0, int_(al[i][12]))), cardOk: /^s/i.test(String(al[i][13] || '').trim())
     });
   }
 
@@ -70,10 +74,13 @@ function carregarDaPlanilha_() {
   const corte = inicio && hoje >= inicio ? inicio : '';
 
   const pv = planilha_('Presencas').getDataRange().getValues();
-  const pres = [], porPin = {};
+  const pres = [], porPin = {}, entrada = {}, ultimo = {}, datas = {};
   for (let i = 1; i < pv.length; i++) {
     const data = fmtData_(pv[i][0]), pin = String(pv[i][3] || '').trim();
     if (!data || !pin) continue;
+    if (!entrada[pin] || data < entrada[pin]) entrada[pin] = data;
+    if (data.length === 10) (datas[pin] = datas[pin] || {})[data] = 1;   // histórico inteiro, sem o corte da virada do ano
+    if (!ultimo[pin] || data > ultimo[pin]) ultimo[pin] = data;
     if (corte && data < corte) continue;
     pres.push({ data: data, hora: fmtHora_(pv[i][1]), nome: String(pv[i][2] || ''), pin: pin, dist: pv[i][4] });
     (porPin[pin] = porPin[pin] || []).push(data);
@@ -82,7 +89,8 @@ function carregarDaPlanilha_() {
   // Treinos extras lançados antes da virada também zeram (valem de novo se o aluno for graduado depois dela)
   if (corte) alunos.forEach(function (a) { if (!a.desde || a.desde < corte) a.extras = 0; });
 
-  return { cfg: cfg, grads: grads, alunos: alunos, pres: pres, porPin: porPin, hoje: hoje, corte: corte };
+  return { cfg: cfg, grads: grads, alunos: alunos, pres: pres, porPin: porPin, hoje: hoje, corte: corte,
+           datas: datas, entrada: entrada, ultimo: ultimo, pagos: lerPagos_() };
 }
 
 function acharAluno_(ctx, pin) {

@@ -15,6 +15,10 @@ O sistema é dividido em blocos. Cada bloco cuida de uma parte só, e as partes 
 | `js/inicio.js` | Tela inicial: "Minha ficha" pelo código e lista de professores |
 | `js/professor.js` | Tela do professor: QR Code, presentes, progresso, fichas, graduação, cartaz e professores |
 | `js/relatorio.js` | Relatório mensal de presença |
+| `js/evolucao.js` | Na ficha do aluno: sequência, meta do mês, medalhas, currículo e próximos campeonatos |
+| `js/card.js` | Card para Instagram, desenhado no próprio celular do aluno |
+| `js/academia.js` | Ferramentas do professor: sentindo falta, aniversários, evento de graduação, mural, campeonatos e cards de menores |
+| `js/mensalidades.js` | Mensalidades: confirmar pagamento e mudar vencimento (professor e secretaria) |
 | `js/app.js` | Ponto de entrada: escolhe a tela certa pelo endereço |
 
 ## Servidor (Google Apps Script)
@@ -36,6 +40,8 @@ Os blocos ficam em `servidor/` e rodam na ordem do número:
 | `11-ficha.gs` | Idade e peso pelas tabelas da IBJJF |
 | `12-cache.gs` | Memória rápida |
 | `13-util.gs` | Utilitários (segredo, horário, distância, datas) |
+| `14-mensalidades.gs` | Mensalidades, vencimento por aluno e lembrete |
+| `15-academia.gs` | Mural, campeonatos, currículo, sequência, medalhas, meta e card |
 
 No Apps Script, todos os arquivos de um projeto funcionam como um só. Por isso dá para colar os blocos como arquivos separados, ou colar tudo junto num arquivo só, como já se faz hoje.
 

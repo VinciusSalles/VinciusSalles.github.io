@@ -1,6 +1,8 @@
 // Tela do professor: login, QR Code, presentes, progresso, fichas, graduação, cartaz e professores
-import { $, api, el, guardado, guardar, guardarFicha, ls, mostrar, msg, plural, posicao } from './base.js?v=202612272249';
-import { barraXp, cardFicha, cardProgresso, cardRanking, desenhoFaixa, norm, setFotoAtual } from './ficha.js?v=202612272249';
+import { $, api, el, guardado, guardar, guardarFicha, ls, mostrar, msg, plural, posicao } from './base.js?v=202612272257';
+import { barraXp, cardFicha, cardProgresso, cardRanking, desenhoFaixa, norm, setFotoAtual } from './ficha.js?v=202612272257';
+import { pintarEvento, pintarSumidos } from './academia.js?v=202612272257';
+import { pintarMen } from './mensalidades.js?v=202612272257';
 
 /* ---------------- PROFESSOR ---------------- */
 export let senha = ls.get('presenca_senha') || '';
@@ -14,10 +16,18 @@ export function telaLogin(texto){
 
 export async function entrar(){
   const ant = guardado('presenca_lista');
-  if (ant && senha){ mostrar('vProf'); ultimo = ''; pintarProf(ant); }
+  if (ant && senha && senha === ls.get('presenca_senha')){ mostrar('vProf'); ultimo = ''; pintarProf(ant); }
   try {
     const r = await api({ acao:'lista', senha });
-    if (!r.ok){ ls.del('presenca_senha'); return telaLogin(r.erro); }
+    if (!r.ok){
+      // não é a senha do professor: pode ser a da secretaria, que só abre as mensalidades
+      const s = await api({ acao:'mensalidades', senha });
+      if (s.ok && s.papel === 'secretaria'){
+        ls.del('presenca_lista'); ls.set('presenca_senha', senha);
+        mostrar('vSec'); return pintarMen($('menSec'), s);
+      }
+      ls.del('presenca_senha'); return telaLogin(s.erro === 'Ação inválida.' ? r.erro : s.erro || r.erro);
+    }
     ls.set('presenca_senha', senha);
     guardar('presenca_lista', r);
     mostrar('vProf');
@@ -85,6 +95,8 @@ export function pintarProf(r){
   const rk = $('rankingProf'); rk.textContent = '';
   rk.appendChild(cardRanking(r, 100, x => abrirFicha((r.alunos || []).find(a => a.pin === x.pin) || { pin: x.pin, nome: x.nome })));
   pintarAlunos(r.alunos || []);
+  pintarSumidos(r);
+  pintarEvento();
 
   $('txtLocal').textContent = r.localDefinido
     ? 'Local gravado. Alunos a até ' + r.raio + ' m dele conseguem registrar. Toque abaixo se quiser regravar.'

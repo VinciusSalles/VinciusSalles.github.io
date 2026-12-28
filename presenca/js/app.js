@@ -1,8 +1,8 @@
 // Ponto de entrada: escolhe a tela certa pelo endereço
-import { telaAluno, token } from './aluno.js?v=202612272249';
-import './relatorio.js?v=202612272249';   // só liga os botões do relatório mensal
-import { telaInicio } from './inicio.js?v=202612272249';
-import { entrar, senha, telaLogin } from './professor.js?v=202612272249';
+import { telaAluno, token } from './aluno.js?v=202612272257';
+import './relatorio.js?v=202612272257';   // só liga os botões do relatório mensal
+import { telaInicio } from './inicio.js?v=202612272257';
+import { entrar, senha, telaLogin } from './professor.js?v=202612272257';
 
 /* ---------------- ROTEAMENTO ---------------- */
 export function rotear(){

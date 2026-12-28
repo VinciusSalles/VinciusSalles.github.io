@@ -42,17 +42,40 @@ const CONFIG_PADRAO = [
   ['HORA_FIM', '', 'Ex.: 21:15. Vazio = sem limite'],
   ['XP_POR_TREINO', '10', 'Quanto de XP cada treino vale na barra do aluno'],
   ['QR_FIXO', '', 'Código do QR Code impresso (gerado sozinho; use o botão na tela do professor para trocar)'],
-  ['INICIO_CONTAGEM', '', 'Início do ano de treinos (dd/mm/aaaa). A partir desse dia, ranking e graduômetro só contam presenças dessa data em diante. O histórico antigo fica guardado na aba Presencas. Vazio = conta tudo']
+  ['INICIO_CONTAGEM', '', 'Início do ano de treinos (dd/mm/aaaa). A partir desse dia, ranking e graduômetro só contam presenças dessa data em diante. O histórico antigo fica guardado na aba Presencas. Vazio = conta tudo'],
+  ['VENCIMENTO_PADRAO', '10', 'Dia do vencimento da mensalidade de quem não tem dia próprio'],
+  ['AVISO_DIAS_ANTES', '3', 'Quantos dias antes do vencimento o aluno começa a ver o lembrete'],
+  ['MENSALIDADE_INICIO', '01/01/2027', 'Primeiro mês com controle de mensalidade. Vazio = controle desligado'],
+  ['DIAS_SUMIDO', '10', 'Dias sem treinar para o aluno aparecer em "Sentindo falta" na tela do professor'],
+  ['SENHA_SECRETARIA', '', 'Senha de quem só confirma mensalidades. Vazio = sem acesso de secretaria. Use uma diferente da do professor']
 ];
+
+const ABAS_EXTRA = {
+  Avisos: ['ID', 'Aviso', 'Mostrar até', 'Criado em', 'Situação'],
+  Campeonatos: ['ID', 'Data', 'Nome', 'Local', 'Inscrição até', 'Link', 'Situação'],
+  Interessados: ['Campeonato', 'Código', 'Nome', 'Situação', 'Registrado em'],
+  Resultados: ['ID', 'Código', 'Nome', 'Data', 'Campeonato', 'Categoria', 'Colocação', 'Situação']
+};
 
 /* ===================== Configuração inicial ===================== */
 
 function configurar() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
+  // Atualização: não escreve por cima se as colunas novas (K a N) já tiverem outro uso
+  const jaTem = ss.getSheetByName('Alunos');
+  if (jaTem) {
+    const cab = jaTem.getRange(1, 11, 1, 4).getValues()[0], esperado = [/^Dia do vencimento/, /^Isento/, /^Meta de treinos/, /^Card do Instagram/];
+    cab.forEach(function (c, i) {
+      if (String(c).trim() &amp;&amp; !esperado[i].test(String(c))) throw new Error('A coluna ' + 'KLMN'[i] + ' da aba Alunos já é usada para: ' + c);
+    });
+  }
+
   const alunos = aba_(ss, 'Alunos', ['Nome', 'Código (PIN)', 'Aparelho (não mexa — apague só se o aluno trocar de celular)',
     'Faixa', 'Grau', 'Data da última graduação (dd/mm/aaaa)', 'Treinos extras (de antes do sistema)',
-    'Data de nascimento (dd/mm/aaaa)', 'Sexo (M/F)', 'Peso com kimono (kg)']);
+    'Data de nascimento (dd/mm/aaaa)', 'Sexo (M/F)', 'Peso com kimono (kg)',
+    'Dia do vencimento (vazio = padrão)', 'Isento de mensalidade (S)',
+    'Meta de treinos por mês (o aluno escolhe)', 'Card do Instagram liberado para menor (S)']);
   alunos.getRange('B:C').setNumberFormat('@');
   alunos.getRange('F:F').setNumberFormat('@');
   alunos.getRange('H:I').setNumberFormat('@');
@@ -90,6 +113,15 @@ function configurar() {
 
   const hist = aba_(ss, 'Historico de graduacoes', ['Data', 'Nome', 'Código', 'De', 'Para']);
   hist.getRange('A:C').setNumberFormat('@');
+
+  // Tudo em texto: datas não mudam de formato e nada digitado vira fórmula
+  aba_(ss, 'Avisos', ABAS_EXTRA.Avisos).getRange('A:E').setNumberFormat('@');
+  aba_(ss, 'Campeonatos', ABAS_EXTRA.Campeonatos).getRange('A:G').setNumberFormat('@');
+  aba_(ss, 'Interessados', ABAS_EXTRA.Interessados).getRange('A:E').setNumberFormat('@');
+  aba_(ss, 'Resultados', ABAS_EXTRA.Resultados).getRange('A:H').setNumberFormat('@');
+
+  const mens = aba_(ss, 'Mensalidades', ['Mês', 'Código', 'Nome', 'Situação', 'Registrado em', 'Por']);
+  mens.getRange('A:F').setNumberFormat('@');
 
   const cfg = aba_(ss, 'Config', ['Chave', 'Valor', 'Explicação']);
   cfg.getRange('B:B').setNumberFormat('@');
@@ -167,6 +199,17 @@ function doGet(e) {
       case 'professores': out = acaoProfessores_(p); break;
       case 'fichaPublica': out = acaoFichaPublica_(p); break;
       case 'relatorio':    out = acaoRelatorio_(p); break;
+      case 'mensalidades':     out = acaoMensalidades_(p); break;
+      case 'mensalidadePagar': out = acaoMensalidadePagar_(p); break;
+      case 'mensalidadeAluno': out = acaoMensalidadeAluno_(p); break;
+      case 'meta':             out = acaoMeta_(p); break;
+      case 'interesse':        out = acaoInteresse_(p); break;
+      case 'resultado':        out = acaoResultado_(p); break;
+      case 'resultadoSituacao': out = acaoResultadoSituacao_(p); break;
+      case 'equipe':           out = acaoEquipe_(p); break;
+      case 'aviso':            out = acaoAviso_(p); break;
+      case 'campeonato':       out = acaoCampeonato_(p); break;
+      case 'cardMenor':        out = acaoCardMenor_(p); break;
       case 'ping':      out = { ok: true }; break;
       default:          out = { ok: false, erro: 'Ação inválida.' };
     }
@@ -249,7 +292,11 @@ function acaoPresenca_(p) {
   if (r.ok) {
     const ctx = carregar_();
     const a = acharAluno_(ctx, r.pin);
-    if (a) Object.assign(r, painelAluno_(ctx, a));
+    if (a) {
+      Object.assign(r, painelAluno_(ctx, a));
+      // Só aqui: nesta altura o celular e o local já foram conferidos. Não vai para a ficha nem para o ranking.
+      r.lembrete = lembreteMensalidade_(ctx, a);
+    }
   }
   delete r.pin;
   return r;
@@ -417,7 +464,8 @@ function acaoLista_(p) {
     localDefinido: !!ctx.cfg.LAT &amp;&amp; !!ctx.cfg.LNG, raio: Number(ctx.cfg.RAIO_M || 80),
     mesNome: MESES[Number(mes.slice(5, 7)) - 1],
     rankingMes: publico_(ranking_(ctx, mes), '', true), rankingGeral: publico_(ranking_(ctx, ''), '', true),
-    alunos: alunos,
+    alunos: alunos, sumidos: sumidos_(ctx), aniversarios: aniversarios_(ctx),
+    resPend: lerExtra_().res.filter(function (x) { return x.sit === 'pendente'; }).length,
     pedidos: []   // pedido de confirmação foi removido do site; não lê mais a aba Pedidos
   };
 }
@@ -648,6 +696,7 @@ function acaoGraduar_(p) {
     limparCache_();
     planilha_('Historico de graduacoes').appendRow([agora_('yyyy-MM-dd'), a.nome, a.pin,
       nomeGrad_(atual.faixa, atual.grau), nomeGrad_(prox.faixa, prox.grau)]);
+    limparExtra_();
     return { ok: true, nome: a.nome, nova: nomeGrad_(prox.faixa, prox.grau) };
   } finally {
     lock.releaseLock();
@@ -674,6 +723,9 @@ function ctxNovaPresenca_(reg, aparelhoNovo, pinAparelho) {
   if (reg) {
     c.pres.push(reg);
     (c.porPin[reg.pin] = c.porPin[reg.pin] || []).push(reg.data);
+    if (c.datas) (c.datas[reg.pin] = c.datas[reg.pin] || {})[reg.data] = 1;
+    if (c.ultimo) c.ultimo[reg.pin] = reg.data;
+    if (c.entrada &amp;&amp; !c.entrada[reg.pin]) c.entrada[reg.pin] = reg.data;
   }
   const pin = reg ? reg.pin : pinAparelho;
   if (aparelhoNovo) for (let i = 0; i &lt; c.alunos.length; i++) if (c.alunos[i].pin === pin) c.alunos[i].aparelho = aparelhoNovo;
@@ -716,7 +768,8 @@ function carregarDaPlanilha_() {
       aparelho: String(al[i][2] || '').trim(), faixa: String(al[i][3] || '').trim(), grau: int_(al[i][4]),
       desde: parseData_(al[i][5]), extras: int_(al[i][6]), id: idPublico_(pin),
       nascimento: parseData_(al[i][7]), sexo: String(al[i][8] || '').trim().toUpperCase().charAt(0),
-      peso: num_(al[i][9])
+      peso: num_(al[i][9]), venc: diaVenc_(al[i][10]), isento: /^s/i.test(String(al[i][11] || '').trim()),
+      meta: Math.min(31, Math.max(0, int_(al[i][12]))), cardOk: /^s/i.test(String(al[i][13] || '').trim())
     });
   }
 
@@ -726,10 +779,13 @@ function carregarDaPlanilha_() {
   const corte = inicio &amp;&amp; hoje &gt;= inicio ? inicio : '';
 
   const pv = planilha_('Presencas').getDataRange().getValues();
-  const pres = [], porPin = {};
+  const pres = [], porPin = {}, entrada = {}, ultimo = {}, datas = {};
   for (let i = 1; i &lt; pv.length; i++) {
     const data = fmtData_(pv[i][0]), pin = String(pv[i][3] || '').trim();
     if (!data || !pin) continue;
+    if (!entrada[pin] || data &lt; entrada[pin]) entrada[pin] = data;
+    if (data.length === 10) (datas[pin] = datas[pin] || {})[data] = 1;   // histórico inteiro, sem o corte da virada do ano
+    if (!ultimo[pin] || data &gt; ultimo[pin]) ultimo[pin] = data;
     if (corte &amp;&amp; data &lt; corte) continue;
     pres.push({ data: data, hora: fmtHora_(pv[i][1]), nome: String(pv[i][2] || ''), pin: pin, dist: pv[i][4] });
     (porPin[pin] = porPin[pin] || []).push(data);
@@ -738,7 +794,8 @@ function carregarDaPlanilha_() {
   // Treinos extras lançados antes da virada também zeram (valem de novo se o aluno for graduado depois dela)
   if (corte) alunos.forEach(function (a) { if (!a.desde || a.desde &lt; corte) a.extras = 0; });
 
-  return { cfg: cfg, grads: grads, alunos: alunos, pres: pres, porPin: porPin, hoje: hoje, corte: corte };
+  return { cfg: cfg, grads: grads, alunos: alunos, pres: pres, porPin: porPin, hoje: hoje, corte: corte,
+           datas: datas, entrada: entrada, ultimo: ultimo, pagos: lerPagos_() };
 }
 
 function acharAluno_(ctx, pin) {
@@ -840,6 +897,7 @@ function acaoFichaPublica_(p) {
   const f = ficha_(ctx, a), pr = progresso_(ctx, a);
   return {
     ok: true, nome: a.nome, foto: fotoDe_(a.pin),
+    resultados: resultadosDe_(a.pin, true),
     ficha: { idade: f.idade, categoriaIdade: f.categoriaIdade, sexo: f.sexo, categoriaPeso: f.categoriaPeso },
     progresso: { faixa: pr.faixa, grau: pr.grau, nomeAtual: pr.nomeAtual, pct: pr.pct, encontrado: pr.encontrado, topo: pr.topo }
   };
@@ -854,7 +912,8 @@ function painelAluno_(ctx, a) {
     progresso: progresso_(ctx, a),
     mesNome: MESES[Number(mes.slice(5, 7)) - 1],
     rankingMes: publico_(ranking_(ctx, mes), a.pin),
-    rankingGeral: publico_(ranking_(ctx, ''), a.pin)
+    rankingGeral: publico_(ranking_(ctx, ''), a.pin),
+    extra: extraAluno_(ctx, a)
   };
 }
 
@@ -952,13 +1011,13 @@ function cacheLer_(chave) {
   try { return JSON.parse(txt); } catch (e) { return null; }
 }
 
-function cacheGravar_(chave, valor) {
+function cacheGravar_(chave, valor, seg) {
   try {
     const txt = JSON.stringify(valor), TAM = 90000, obj = {};
     let n = 0;
     for (let i = 0; i &lt; txt.length; i += TAM) obj[chave + ':' + (n++)] = txt.slice(i, i + TAM);
     obj[chave + ':n'] = String(n);
-    CacheService.getScriptCache().putAll(obj, CACHE_SEG);
+    CacheService.getScriptCache().putAll(obj, seg || CACHE_SEG);
   } catch (e) { /* sem cache, segue normal */ }
 }
 
@@ -1062,6 +1121,396 @@ function fmtHora_(v) {
   if (v instanceof Date) return Utilities.formatDate(v, TZ, 'HH:mm');
   const m = String(v || '').trim().match(/^(\d{1,2}):(\d{2})/);
   return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '';
+}
+
+// ==== Mensalidades: confirmação de pagamento, vencimento por aluno e lembrete ====
+/* ===================== Mensalidades ===================== */
+// O sistema não recebe pagamento: o professor ou a secretaria confirma que o aluno pagou.
+// A aba Mensalidades é um histórico: cada toque vira uma linha e vale a última de cada aluno no mês.
+
+function quemE_(p) {
+  const cfg = lerConfig_(), s = String(p.senha || '');
+  if (s &amp;&amp; s === String(cfg.SENHA_PROFESSOR || '')) return 'professor';
+  if (s &amp;&amp; s === String(cfg.SENHA_SECRETARIA || '')) return 'secretaria';
+  throw new Error('Senha incorreta.');
+}
+
+function diaVenc_(v) { const n = int_(v); return n &gt;= 1 &amp;&amp; n &lt;= 31 ? n : 0; }
+
+function lerPagos_() {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Mensalidades');
+  const pagos = {};
+  if (!sh) return pagos;
+  const d = sh.getDataRange().getValues();
+  for (let i = 1; i &lt; d.length; i++) {
+    const mes = fmtData_(d[i][0]).slice(0, 7), pin = String(d[i][1] || '').trim();
+    if (!mes || !pin) continue;
+    const doAluno = pagos[pin] = pagos[pin] || {};
+    if (String(d[i][3]) === 'pago') doAluno[mes] = { em: String(d[i][4] || ''), por: String(d[i][5] || '') };
+    else delete doAluno[mes];
+  }
+  return pagos;
+}
+
+function mesInicioMens_(ctx) { return parseData_(ctx.cfg.MENSALIDADE_INICIO).slice(0, 7); }
+function somaMes_(mes, n) {
+  const t = Number(mes.slice(0, 4)) * 12 + Number(mes.slice(5, 7)) - 1 + n;
+  return Math.floor(t / 12) + '-' + ('0' + (t % 12 + 1)).slice(-2);
+}
+function somaDias_(data, n) {
+  const d = data.split('-').map(Number);
+  return new Date(Date.UTC(d[0], d[1] - 1, d[2] + n)).toISOString().slice(0, 10);
+}
+// Dia 31 em mês curto vira o último dia do mês
+function vencimento_(ctx, a, mes) {
+  const dia = a.venc || diaVenc_(ctx.cfg.VENCIMENTO_PADRAO) || 10;
+  const ultimo = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).getUTCDate();
+  return mes + '-' + ('0' + Math.min(dia, ultimo)).slice(-2);
+}
+
+// 'pago', 'isento', 'aberto' (venceu), 'avencer' ou 'semcobranca' (o aluno entrou depois do vencimento daquele mês)
+function situacaoMens_(ctx, a, mes) {
+  if (ctx.pagos[a.pin] &amp;&amp; ctx.pagos[a.pin][mes]) return 'pago';
+  if (a.isento) return 'isento';
+  const venc = vencimento_(ctx, a, mes);
+  if ((ctx.entrada[a.pin] || ctx.hoje) &gt; venc) return 'semcobranca';
+  return ctx.hoje &gt; venc ? 'aberto' : 'avencer';
+}
+
+function mesesAbertos_(ctx, a) {
+  const abertos = [], atual = ctx.hoje.slice(0, 7);
+  for (let m = mesInicioMens_(ctx); m &amp;&amp; m &lt;= atual; m = somaMes_(m, 1)) if (situacaoMens_(ctx, a, m) === 'aberto') abertos.push(m);
+  return abertos;
+}
+
+function nomeMes_(mes, comAno) { return MESES[Number(mes.slice(5, 7)) - 1] + (comAno ? ' de ' + mes.slice(0, 4) : ''); }
+
+function lembreteMensalidade_(ctx, a) {
+  const inicio = mesInicioMens_(ctx);
+  if (!inicio || a.isento) return '';
+  const abertos = mesesAbertos_(ctx, a), atual = ctx.hoje.slice(0, 7);
+  let vence = '';
+  if (!abertos.length) {
+    // olha também o mês seguinte: quem vence dia 1 ou 2 é lembrado no fim do mês anterior
+    const antes = int_(ctx.cfg.AVISO_DIAS_ANTES);
+    [atual, somaMes_(atual, 1)].forEach(function (m) {
+      if (vence || m &lt; inicio || situacaoMens_(ctx, a, m) !== 'avencer') return;
+      if (ctx.hoje &gt;= somaDias_(vencimento_(ctx, a, m), -antes)) vence = m;
+    });
+    if (!vence) return '';
+  }
+  const idade = ficha_(ctx, a).idade;
+  if (idade !== null &amp;&amp; idade &lt; 18) return 'Peça ao seu responsável para falar com o professor sobre a mensalidade.';
+  const fim = 'comunique o seu professor ou o responsável pelo registro.';
+  if (vence) {
+    const v = vencimento_(ctx, a, vence);
+    return 'Sua mensalidade de ' + nomeMes_(vence) + ' vence ' + (v === ctx.hoje ? 'hoje' : 'no dia ' + Number(v.slice(8))) + '. Depois de pagar, ' + fim;
+  }
+  const nomes = abertos.map(function (m) { return nomeMes_(m, m.slice(0, 4) !== atual.slice(0, 4)); });
+  const lista = nomes.length &gt; 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes[0];
+  return (nomes.length &gt; 1 ? 'Suas mensalidades de ' + lista + ' estão' : 'Sua mensalidade de ' + lista + ' está') + ' em aberto. Se já pagou, ' + fim;
+}
+
+function alunoPorId_(ctx, id) {
+  for (let i = 0; i &lt; ctx.alunos.length; i++) if (ctx.alunos[i].id === id) return ctx.alunos[i];
+  throw new Error('Aluno não encontrado.');
+}
+
+function mesMens_(ctx, mes) {
+  const inicio = mesInicioMens_(ctx), limite = somaMes_(ctx.hoje.slice(0, 7), 1);
+  const m = String(mes || '');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(m) || m &lt; inicio || (m &gt; limite &amp;&amp; m !== inicio)) throw new Error('Mês inválido.');
+  return m;
+}
+
+// Lista do mês. Não leva o código do aluno, porque a secretaria não deve abrir as fichas.
+function acaoMensalidades_(p) {
+  const papel = quemE_(p), ctx = carregar_(), inicio = mesInicioMens_(ctx), atual = ctx.hoje.slice(0, 7);
+  if (!inicio) return { ok: true, papel: papel, desligado: true };
+  const mes = p.mes ? mesMens_(ctx, p.mes) : (atual &lt; inicio ? inicio : atual);
+  const limite = somaMes_(atual, 1);
+  const alunos = ctx.alunos.map(function (a) {
+    const pg = (ctx.pagos[a.pin] || {})[mes];
+    return { id: a.id, nome: a.nome, situacao: situacaoMens_(ctx, a, mes), dia: Number(vencimento_(ctx, a, mes).slice(8)), diaProprio: a.venc || '',
+             isento: a.isento, em: pg ? pg.em : '', por: pg ? pg.por : '', ultimo: ctx.ultimo[a.pin] || '',
+             outros: mesesAbertos_(ctx, a).filter(function (m) { return m !== mes; }).map(function (m) { return nomeMes_(m); }) };
+  });
+  return { ok: true, papel: papel, hoje: ctx.hoje, mes: mes, mesNome: nomeMes_(mes, true), padrao: diaVenc_(ctx.cfg.VENCIMENTO_PADRAO) || 10,
+           ant: mes &gt; inicio ? somaMes_(mes, -1) : '', prox: mes &lt; limite ? somaMes_(mes, 1) : '', alunos: alunos };
+}
+
+function acaoMensalidadePagar_(p) {
+  const papel = quemE_(p), lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const ctx = carregarDaPlanilha_(), mes = mesMens_(ctx, p.mes), a = alunoPorId_(ctx, String(p.id || ''));
+    const pago = !!(ctx.pagos[a.pin] &amp;&amp; ctx.pagos[a.pin][mes]), querPago = String(p.desfazer) !== '1';
+    if (pago !== querPago) {
+      planilha_('Mensalidades').appendRow([mes, a.pin, a.nome, querPago ? 'pago' : 'desfeito', agora_('dd/MM/yyyy HH:mm'), papel]);
+      limparCache_();
+    }
+  } finally { lock.releaseLock(); }
+  return acaoMensalidades_(p);
+}
+
+// Dia de vencimento e isenção de cada aluno: só o professor muda
+function acaoMensalidadeAluno_(p) {
+  exigeSenha_(p);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const txt = String(p.dia || '').trim(), dia = /^\d{1,2}$/.test(txt) ? diaVenc_(txt) : 0;
+    if (txt &amp;&amp; !dia) throw new Error('Use um dia de 1 a 31 ou deixe em branco.');
+    const a = alunoPorId_(carregarDaPlanilha_(), String(p.id || ''));
+    planilha_('Alunos').getRange(a.linha, 11, 1, 2).setValues([[dia || '', String(p.isento) === '1' ? 'S' : '']]);
+    limparCache_();
+  } finally { lock.releaseLock(); }
+  return acaoMensalidades_(p);
+}
+
+// ==== Vida na academia: mural, campeonatos, currículo, sequência, medalhas, meta e card ====
+/* ===================== Mural, campeonatos, currículo ===================== */
+
+// Abas que mudam pouco: lidas juntas e guardadas por 5 min. Gravações feitas pelo app limpam na hora.
+const EXTRA_SEG = 300;
+let extraMemo_ = null;
+function limparExtra_() { extraMemo_ = null; try { CacheService.getScriptCache().remove('extra:n'); } catch (e) {} }
+function lerExtra_() {
+  if (extraMemo_) return extraMemo_;
+  let x = cacheLer_('extra');
+  if (!x) {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const ler = function (nome, f) {
+      const sh = ss.getSheetByName(nome);
+      return sh ? sh.getDataRange().getValues().slice(1).filter(function (l) { return String(l[0]).trim(); }).map(f) : [];
+    };
+    const t = function (v) { return String(v == null ? '' : v).trim(); };
+    x = {
+      avisos: ler('Avisos', function (l) { return { id: t(l[0]), texto: t(l[1]), ate: parseData_(l[2]), sit: t(l[4]) }; }).filter(function (l) { return l.sit !== 'removido'; }),
+      camps: ler('Campeonatos', function (l) { return { id: t(l[0]), data: parseData_(l[1]), nome: t(l[2]), local: t(l[3]), inscricao: parseData_(l[4]), link: /^https:\/\//i.test(t(l[5])) ? t(l[5]) : '', sit: t(l[6]) }; }).filter(function (l) { return l.sit !== 'removido'; }),
+      inter: {},
+      res: ler('Resultados', function (l) { return { id: t(l[0]), pin: t(l[1]), nome: t(l[2]), data: parseData_(l[3]), camp: t(l[4]), categoria: t(l[5]), lugar: t(l[6]), sit: t(l[7]) }; }).filter(function (l) { return l.sit !== 'removido'; }),
+      grads: ler('Historico de graduacoes', function (l) { return { data: parseData_(l[0]), pin: t(l[2]), para: t(l[4]) }; })
+    };
+    ler('Interessados', function (l) {
+      const c = x.inter[t(l[0])] = x.inter[t(l[0])] || {};
+      if (t(l[3]) === 'sim') c[t(l[1])] = t(l[2]); else delete c[t(l[1])];
+    });
+    cacheGravar_('extra', x, EXTRA_SEG);
+  }
+  return extraMemo_ = x;
+}
+
+function resultadosDe_(pin, soConfirmados) {
+  return lerExtra_().res.filter(function (x) { return x.pin === pin &amp;&amp; (!soConfirmados || x.sit === 'confirmado'); })
+    .sort(function (x, y) { return y.data.localeCompare(x.data); })
+    .map(function (x) { return { id: x.id, data: x.data, camp: x.camp, categoria: x.categoria, lugar: x.lugar, sit: x.sit }; });
+}
+function campsFuturos_(ctx) {
+  return lerExtra_().camps.filter(function (c) { return c.data &gt;= ctx.hoje; }).sort(function (x, y) { return x.data.localeCompare(y.data); });
+}
+function avisosAtivos_(ctx) { return lerExtra_().avisos.filter(function (v) { return !v.ate || v.ate &gt;= ctx.hoje; }).reverse(); }
+
+// Texto digitado por alguém: sem quebra, com limite e sem começar como fórmula
+function texto_(v, max) {
+  return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[=+\-@'\s]+/, '').slice(0, max);
+}
+function dataValida_(v) {
+  const s = String(v || ''), d = new Date(s + 'T00:00:00Z');
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) &amp;&amp; !isNaN(d.getTime()) &amp;&amp; d.toISOString().slice(0, 10) === s ? s : '';
+}
+function novoId_() { return 'i' + Utilities.getUuid().replace(/-/g, '').slice(0, 10); }
+function comTrava_(f) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try { return f(); } finally { lock.releaseLock(); }
+}
+// O que o aluno grava só vale no celular ligado ao código dele
+function alunoNoCelular_(ctx, p) {
+  const a = acharAluno_(ctx, String(p.pin || '').trim());
+  if (!a) throw new Error('Código de aluno não encontrado.');
+  if (!a.aparelho) throw new Error('Registre uma presença neste celular primeiro.');
+  if (a.aparelho !== String(p.aparelho || '').trim()) throw new Error('Este código está ligado a outro celular.');
+  return a;
+}
+function mudarSituacao_(aba, id, col, valor) {
+  const sh = planilha_(aba), d = sh.getDataRange().getValues();
+  for (let i = 1; i &lt; d.length; i++) if (String(d[i][0]).trim() === id) { sh.getRange(i + 1, col).setValue(valor); limparExtra_(); return; }
+  throw new Error('Registro não encontrado.');
+}
+
+/* ---------- Sequência, medalhas, meta e card ---------- */
+
+function segunda_(data) {   // segunda-feira da semana
+  const d = data.split('-').map(Number), dia = new Date(Date.UTC(d[0], d[1] - 1, d[2])).getUTCDay();
+  return somaDias_(data, -((dia + 6) % 7));
+}
+function diasDeAula_(ctx) {   // dias em que alguém treinou
+  const s = {};
+  Object.keys(ctx.datas || {}).forEach(function (p) { Object.keys(ctx.datas[p]).forEach(function (d) { s[d] = 1; }); });
+  return Object.keys(s).sort();
+}
+// Semanas seguidas com treino. A semana atual só soma, nunca quebra; semana sem aula na academia é ignorada.
+function sequencia_(ctx, a, aulas) {
+  const minhas = {}, com = {}, atual = segunda_(ctx.hoje);
+  Object.keys((ctx.datas || {})[a.pin] || {}).forEach(function (d) { minhas[segunda_(d)] = 1; });
+  aulas.forEach(function (d) { com[segunda_(d)] = 1; });
+  const semanas = Object.keys(com).sort();
+  let n = 0;
+  for (let i = semanas.length - 1; i &gt;= 0; i--) {
+    if (minhas[semanas[i]]) n++;
+    else if (semanas[i] !== atual) break;
+  }
+  return n;
+}
+const MARCAS = [10, 25, 50, 100, 200, 500];
+function mesesSemFalta_(ctx, a, aulas) {
+  const minhas = (ctx.datas || {})[a.pin] || {}, m = {};
+  aulas.forEach(function (d) { const k = d.slice(0, 7), x = m[k] = m[k] || { aulas: 0, foi: 0 }; x.aulas++; if (minhas[d]) x.foi++; });
+  // só mês encerrado e com pelo menos 8 aulas
+  return Object.keys(m).sort().filter(function (k) { return k &lt; ctx.hoje.slice(0, 7) &amp;&amp; m[k].aulas &gt;= 8 &amp;&amp; m[k].foi === m[k].aulas; });
+}
+
+// Menor de idade, ou sem data de nascimento, só tem card se o professor marcar a autorização do responsável
+function cardLiberado_(ctx, a) {
+  const idade = ficha_(ctx, a).idade;
+  return a.cardOk || (idade !== null &amp;&amp; idade &gt;= 18);
+}
+
+function extraAluno_(ctx, a) {
+  const aulas = diasDeAula_(ctx), minhas = Object.keys((ctx.datas || {})[a.pin] || {}).sort(), total = minhas.length;
+  const mes = ctx.hoje.slice(0, 7), noMes = minhas.filter(function (d) { return d.slice(0, 7) === mes; }).length;
+  const semFalta = mesesSemFalta_(ctx, a, aulas), cards = [];
+  if (cardLiberado_(ctx, a)) {
+    const g = lerExtra_().grads.filter(function (x) { return x.pin === a.pin; }).pop();
+    if (g &amp;&amp; g.data &gt;= somaDias_(ctx.hoje, -60)) {
+      const m = g.para.match(/^(?:Faixa )?(\S+)(?: (\d+)º grau)?$/);
+      if (m) cards.push({ id: 'grad-' + g.data + '-' + g.para, tipo: 'grad', faixa: m[1], grau: Number(m[2] || 0), data: g.data, total: total });
+    }
+    const marca = MARCAS.filter(function (n) { return total &gt;= n; }).pop();
+    if (marca) cards.push({ id: 'treinos-' + marca, tipo: 'treinos', n: marca });
+    if (a.meta &amp;&amp; noMes &gt;= a.meta) cards.push({ id: 'meta-' + mes, tipo: 'meta', n: noMes, mes: nomeMes_(mes) });
+  }
+  const inter = lerExtra_().inter;
+  return {
+    avisos: avisosAtivos_(ctx).map(function (v) { return v.texto; }),
+    total: total, sequencia: sequencia_(ctx, a, aulas), meta: a.meta, noMes: noMes,
+    medalhas: MARCAS.map(function (n) { return { n: n, ok: total &gt;= n }; }), semFalta: semFalta.length,
+    cards: cards, resultados: resultadosDe_(a.pin, false),
+    camps: campsFuturos_(ctx).map(function (c) {
+      const i = inter[c.id] || {};
+      return { id: c.id, data: c.data, nome: c.nome, local: c.local, inscricao: c.inscricao, link: c.link, eu: !!i[a.pin], qtd: Object.keys(i).length };
+    })
+  };
+}
+
+function acaoMeta_(p) {
+  return comTrava_(function () {
+    const a = alunoNoCelular_(carregarDaPlanilha_(), p), txt = String(p.meta || '').trim(), n = /^\d{1,2}$/.test(txt) ? Number(txt) : 0;
+    if (txt &amp;&amp; (n &lt; 1 || n &gt; 31)) throw new Error('Escolha de 1 a 31 treinos ou deixe em branco.');
+    planilha_('Alunos').getRange(a.linha, 13).setValue(n || '');
+    limparCache_();
+    return acaoProgresso_(p);
+  });
+}
+
+function acaoInteresse_(p) {
+  return comTrava_(function () {
+    const ctx = carregar_(), a = alunoNoCelular_(ctx, p), id = String(p.id || '');
+    if (!campsFuturos_(ctx).some(function (c) { return c.id === id; })) throw new Error('Campeonato não encontrado.');
+    const tem = !!(lerExtra_().inter[id] || {})[a.pin], quer = String(p.quero) === '1';
+    if (tem !== quer) { planilha_('Interessados').appendRow([id, a.pin, a.nome, quer ? 'sim' : 'não', agora_('dd/MM/yyyy HH:mm')]); limparExtra_(); }
+    return acaoProgresso_(p);
+  });
+}
+
+// Resultado lançado pelo aluno espera o professor confirmar; até lá só ele e o professor veem
+function acaoResultado_(p) {
+  return comTrava_(function () {
+    const ctx = carregar_(), a = alunoNoCelular_(ctx, p);
+    const data = dataValida_(p.data), camp = texto_(p.camp, 80), lugar = String(p.lugar || '');
+    if (!camp) throw new Error('Escreva o nome do campeonato.');
+    if (!data || data &gt; ctx.hoje) throw new Error('Confira a data do campeonato.');
+    if (['Ouro', 'Prata', 'Bronze', 'Participação'].indexOf(lugar) &lt; 0) throw new Error('Escolha a colocação.');
+    if (resultadosDe_(a.pin, false).filter(function (x) { return x.sit === 'pendente'; }).length &gt;= 10) throw new Error('Você já tem 10 resultados esperando o professor.');
+    planilha_('Resultados').appendRow([novoId_(), a.pin, a.nome, data, camp, texto_(p.categoria, 60), lugar, 'pendente']);
+    limparExtra_();
+    return acaoProgresso_(p);
+  });
+}
+
+/* ---------- Professor ---------- */
+
+// Quem está há DIAS_SUMIDO dias sem treinar e perdeu pelo menos 3 aulas (recesso da academia não conta)
+function sumidos_(ctx) {
+  const lim = int_(ctx.cfg.DIAS_SUMIDO) || 10, aulas = diasDeAula_(ctx);
+  return ctx.alunos.map(function (a) {
+    const u = (ctx.ultimo || {})[a.pin];
+    if (!u) return null;
+    return { pin: a.pin, nome: a.nome, dias: diasEntre_(u, ctx.hoje), aulas: aulas.filter(function (d) { return d &gt; u; }).length };
+  }).filter(function (x) { return x &amp;&amp; x.dias &gt;= lim &amp;&amp; x.aulas &gt;= 3; }).sort(function (x, y) { return y.dias - x.dias; });
+}
+function aniversarios_(ctx) {
+  const mes = ctx.hoje.slice(5, 7);
+  return ctx.alunos.filter(function (a) { return a.nascimento &amp;&amp; a.nascimento.slice(5, 7) === mes; })
+    .map(function (a) { return { nome: a.nome, dia: Number(a.nascimento.slice(8)), hoje: a.nascimento.slice(5) === ctx.hoje.slice(5) }; })
+    .sort(function (x, y) { return x.dia - y.dia; });
+}
+function acaoEquipe_(p) {
+  exigeSenha_(p);
+  const ctx = carregar_(), x = lerExtra_();
+  return {
+    ok: true, hoje: ctx.hoje, avisos: avisosAtivos_(ctx).map(function (v) { return { id: v.id, texto: v.texto, ate: v.ate }; }),
+    camps: campsFuturos_(ctx).map(function (c) { return Object.assign({}, c, { quem: Object.keys(x.inter[c.id] || {}).map(function (k) { return x.inter[c.id][k]; }).sort() }); }),
+    resultados: x.res.filter(function (v) { return v.sit === 'pendente'; }).map(function (v) { const o = Object.assign({}, v); delete o.pin; return o; }),
+    menores: ctx.alunos.filter(function (a) { const i = ficha_(ctx, a).idade; return i === null || i &lt; 18; }).map(function (a) { return { id: a.id, nome: a.nome, semData: !a.nascimento, ok: a.cardOk }; })
+  };
+}
+function acaoAviso_(p) {
+  exigeSenha_(p);
+  return comTrava_(function () {
+    if (p.remover) mudarSituacao_('Avisos', String(p.remover), 5, 'removido');
+    else {
+      const t = texto_(p.texto, 300), ate = dataValida_(p.ate);
+      if (!t) throw new Error('Escreva o aviso.');
+      if (p.ate &amp;&amp; (!ate || ate &lt; agora_('yyyy-MM-dd'))) throw new Error('Confira a data final do aviso.');
+      planilha_('Avisos').appendRow([novoId_(), t, ate, agora_('dd/MM/yyyy HH:mm'), 'ativo']);
+      limparExtra_();
+    }
+    return acaoEquipe_(p);
+  });
+}
+function acaoCampeonato_(p) {
+  exigeSenha_(p);
+  return comTrava_(function () {
+    if (p.remover) mudarSituacao_('Campeonatos', String(p.remover), 7, 'removido');
+    else {
+      const nome = texto_(p.nome, 80), data = dataValida_(p.data), insc = dataValida_(p.inscricao), link = String(p.link || '').trim();
+      if (!nome) throw new Error('Escreva o nome do campeonato.');
+      if (!data || data &lt; agora_('yyyy-MM-dd')) throw new Error('Confira a data do campeonato.');
+      if (p.inscricao &amp;&amp; (!insc || insc &gt; data)) throw new Error('A inscrição precisa terminar antes do campeonato.');
+      if (link &amp;&amp; !/^https:\/\/[^\s"'&lt;&gt;]+$/i.test(link)) throw new Error('O link precisa começar com https://');
+      planilha_('Campeonatos').appendRow([novoId_(), data, nome, texto_(p.local, 80), insc, link.slice(0, 300), 'ativo']);
+      limparExtra_();
+    }
+    return acaoEquipe_(p);
+  });
+}
+function acaoResultadoSituacao_(p) {
+  exigeSenha_(p);
+  return comTrava_(function () {
+    mudarSituacao_('Resultados', String(p.id || ''), 8, String(p.confirmar) === '1' ? 'confirmado' : 'removido');
+    return acaoEquipe_(p);
+  });
+}
+function acaoCardMenor_(p) {
+  exigeSenha_(p);
+  return comTrava_(function () {
+    const a = alunoPorId_(carregarDaPlanilha_(), String(p.id || ''));
+    planilha_('Alunos').getRange(a.linha, 14).setValue(String(p.liberar) === '1' ? 'S' : '');
+    limparCache_();
+    return acaoEquipe_(p);
+  });
 }
 </textarea>
 </div><script>

@@ -20,6 +20,32 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid
 .msg{margin-top:16px;padding:16px;border-radius:14px;font-weight:700;display:none}
 .msg.ok{display:block;background:rgba(47,179,109,.15);border:2px solid var(--ok)}
 .msg.erro{display:block;background:rgba(214,43,43,.15);border:2px solid var(--belt)}
+.msg.lembrete{display:block;background:rgba(242,183,5,.12);border:2px solid var(--xp)}
+.men{padding:12px 0;border-bottom:1px solid var(--line)}
+.men .cab{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.men b{font-size:17px}.men .sub{font-size:14px;color:var(--mute)}.men .sub.at{color:var(--ink)}
+.men .sit{font-size:14px;font-weight:700;white-space:nowrap;padding:3px 10px;border-radius:99px;border:2px solid var(--line);color:var(--mute)}
+.men .sit.pago{border-color:var(--ok);color:#5fd598}.men .sit.aberto{border-color:var(--belt);color:#ff8080}.men .sit.avencer{border-color:var(--xp);color:var(--xp)}
+.men .bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.men .bts button{width:auto;min-height:44px;margin:0;padding:0 16px;font-size:15px}
+.men form{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:14px;background:#141417}
+.men form input[type=number]{font-size:18px;padding:10px;letter-spacing:normal}
+.men .ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:8px 0 0}.men .ck input{width:22px;height:22px;flex:none;accent-color:var(--belt)}
+.mural{border-color:var(--xp)}.mural p{color:var(--ink);margin:0}.mural p+p{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.card h3{font-size:18px;margin:0 0 10px}.sep{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+.novo{display:flex;align-items:center;gap:14px;justify-content:space-between}.novo b{font-size:18px;display:block}.novo button{width:auto;min-height:48px;margin:0;padding:0 18px;font-size:16px;flex:none}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}.duo b{display:block;font-size:34px;font-weight:900;line-height:1.1}.duo span{font-size:14px;color:var(--mute)}
+.frm{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:10px 0 8px}.frm i{display:block;height:100%;background:var(--ok)}
+.meds{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:4px}.meds span{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:clamp(13px,3.8vw,18px);border:2px dashed #45454c;color:#8b8982}
+.meds .ok{border:3px solid #ffe08a;background:var(--xp);color:#1a1400}
+.lk{background:none;border:0;width:auto;min-height:44px;margin:0;padding:0;font-size:16px;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.it{padding:12px 0;border-bottom:1px solid var(--line)}.it:last-child{border-bottom:0}.it .cab{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.it .sub{font-size:15px;color:var(--mute)}.it .bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.it .bts button,.it .cab button{width:auto;min-height:44px;margin:0;padding:0 16px;font-size:15px;flex:none}
+.lugar{font-weight:700;font-size:14px;padding:3px 10px;border-radius:99px;background:#2a2a2f;white-space:nowrap}.lugar.Ouro{background:#f2b705;color:#1a1400}.lugar.Prata{background:#c9ccd1;color:#15171a}.lugar.Bronze{background:#c47a3a;color:#1b0d02}
+.fm label{margin:12px 0 0}.fm input:not([type=checkbox]),.fm select,.fm textarea{width:100%;font:inherit;font-weight:500;font-size:17px;letter-spacing:normal;text-align:left;padding:12px;margin-top:6px;border-radius:12px;border:2px solid var(--line);background:#0c0c0e;color:var(--ink);color-scheme:dark;min-height:50px}
+.fm textarea{min-height:90px;resize:vertical}
+.ckl{display:flex;align-items:center;gap:12px;min-height:52px;margin:0;border-bottom:1px solid var(--line);font-weight:500}.ckl input{width:24px;height:24px;flex:none;accent-color:var(--belt)}.ckl span{flex:1}.ckl small{display:block}
+dialog{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);padding:18px;width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}dialog::backdrop{background:rgba(0,0,0,.8)}
+dialog img{display:block;width:auto;max-width:100%;max-height:56vh;margin:0 auto;border-radius:12px;border:1px solid var(--line)}
 .grande{font-size:28px;line-height:1.15;display:block;margin-bottom:4px}
 #qr{background:#fff;border-radius:18px;padding:16px;display:grid;place-items:center;aspect-ratio:1;width:100%;max-width:min(420px,78vh);margin:0 auto}
 #qr img,#qr canvas{width:100%!important;height:auto!important}

@@ -1,7 +1,7 @@
 // Tela do aluno ao ler o QR Code: confirma a presença com GPS
-import { $, aparelho, api, guardado, ls, mostrar, msg, posicao } from './base.js?v=202612272249';
-import { painelAluno } from './ficha.js?v=202612272249';
-import { aoDigitar } from './inicio.js?v=202612272249';
+import { $, aparelho, api, guardado, ls, mostrar, msg, posicao } from './base.js?v=202612272257';
+import { painelAluno } from './ficha.js?v=202612272257';
+import { aoDigitar } from './inicio.js?v=202612272257';
 
 /* ---------------- ALUNO ---------------- */
 export const token = new URLSearchParams(location.search).get('t');
@@ -27,6 +27,7 @@ export function telaAluno(){
   $('btnPresenca').addEventListener('click', async () => {
     const pin = $('pin').value.trim();
     const m = $('msgAluno');
+    $('msgLembrete').className = 'msg';
     if (!pin){ msg(m, 'erro', 'Digite o seu código.'); return; }
     const b = $('btnPresenca'); b.disabled = true; b.textContent = 'Conferindo localização…';
     try {
@@ -38,6 +39,7 @@ export function telaAluno(){
         ls.set('presenca_pin', pin);
         msg(m, 'ok', r.repetido ? 'Sua presença já estava registrada hoje às ' + r.hora + '.' : 'Registrada às ' + r.hora + '. Bom treino!', 'Oss, ' + r.nome + '!');
         b.textContent = 'Presença confirmada';
+        if (r.lembrete) msg($('msgLembrete'), 'lembrete', r.lembrete);
         painelAluno($('painelAluno'), r);
         return;
       }

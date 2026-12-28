@@ -32,17 +32,40 @@ const CONFIG_PADRAO = [
   ['HORA_FIM', '', 'Ex.: 21:15. Vazio = sem limite'],
   ['XP_POR_TREINO', '10', 'Quanto de XP cada treino vale na barra do aluno'],
   ['QR_FIXO', '', 'Código do QR Code impresso (gerado sozinho; use o botão na tela do professor para trocar)'],
-  ['INICIO_CONTAGEM', '', 'Início do ano de treinos (dd/mm/aaaa). A partir desse dia, ranking e graduômetro só contam presenças dessa data em diante. O histórico antigo fica guardado na aba Presencas. Vazio = conta tudo']
+  ['INICIO_CONTAGEM', '', 'Início do ano de treinos (dd/mm/aaaa). A partir desse dia, ranking e graduômetro só contam presenças dessa data em diante. O histórico antigo fica guardado na aba Presencas. Vazio = conta tudo'],
+  ['VENCIMENTO_PADRAO', '10', 'Dia do vencimento da mensalidade de quem não tem dia próprio'],
+  ['AVISO_DIAS_ANTES', '3', 'Quantos dias antes do vencimento o aluno começa a ver o lembrete'],
+  ['MENSALIDADE_INICIO', '01/01/2027', 'Primeiro mês com controle de mensalidade. Vazio = controle desligado'],
+  ['DIAS_SUMIDO', '10', 'Dias sem treinar para o aluno aparecer em "Sentindo falta" na tela do professor'],
+  ['SENHA_SECRETARIA', '', 'Senha de quem só confirma mensalidades. Vazio = sem acesso de secretaria. Use uma diferente da do professor']
 ];
+
+const ABAS_EXTRA = {
+  Avisos: ['ID', 'Aviso', 'Mostrar até', 'Criado em', 'Situação'],
+  Campeonatos: ['ID', 'Data', 'Nome', 'Local', 'Inscrição até', 'Link', 'Situação'],
+  Interessados: ['Campeonato', 'Código', 'Nome', 'Situação', 'Registrado em'],
+  Resultados: ['ID', 'Código', 'Nome', 'Data', 'Campeonato', 'Categoria', 'Colocação', 'Situação']
+};
 
 /* ===================== Configuração inicial ===================== */
 
 function configurar() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
+  // Atualização: não escreve por cima se as colunas novas (K a N) já tiverem outro uso
+  const jaTem = ss.getSheetByName('Alunos');
+  if (jaTem) {
+    const cab = jaTem.getRange(1, 11, 1, 4).getValues()[0], esperado = [/^Dia do vencimento/, /^Isento/, /^Meta de treinos/, /^Card do Instagram/];
+    cab.forEach(function (c, i) {
+      if (String(c).trim() && !esperado[i].test(String(c))) throw new Error('A coluna ' + 'KLMN'[i] + ' da aba Alunos já é usada para: ' + c);
+    });
+  }
+
   const alunos = aba_(ss, 'Alunos', ['Nome', 'Código (PIN)', 'Aparelho (não mexa — apague só se o aluno trocar de celular)',
     'Faixa', 'Grau', 'Data da última graduação (dd/mm/aaaa)', 'Treinos extras (de antes do sistema)',
-    'Data de nascimento (dd/mm/aaaa)', 'Sexo (M/F)', 'Peso com kimono (kg)']);
+    'Data de nascimento (dd/mm/aaaa)', 'Sexo (M/F)', 'Peso com kimono (kg)',
+    'Dia do vencimento (vazio = padrão)', 'Isento de mensalidade (S)',
+    'Meta de treinos por mês (o aluno escolhe)', 'Card do Instagram liberado para menor (S)']);
   alunos.getRange('B:C').setNumberFormat('@');
   alunos.getRange('F:F').setNumberFormat('@');
   alunos.getRange('H:I').setNumberFormat('@');
@@ -80,6 +103,15 @@ function configurar() {
 
   const hist = aba_(ss, 'Historico de graduacoes', ['Data', 'Nome', 'Código', 'De', 'Para']);
   hist.getRange('A:C').setNumberFormat('@');
+
+  // Tudo em texto: datas não mudam de formato e nada digitado vira fórmula
+  aba_(ss, 'Avisos', ABAS_EXTRA.Avisos).getRange('A:E').setNumberFormat('@');
+  aba_(ss, 'Campeonatos', ABAS_EXTRA.Campeonatos).getRange('A:G').setNumberFormat('@');
+  aba_(ss, 'Interessados', ABAS_EXTRA.Interessados).getRange('A:E').setNumberFormat('@');
+  aba_(ss, 'Resultados', ABAS_EXTRA.Resultados).getRange('A:H').setNumberFormat('@');
+
+  const mens = aba_(ss, 'Mensalidades', ['Mês', 'Código', 'Nome', 'Situação', 'Registrado em', 'Por']);
+  mens.getRange('A:F').setNumberFormat('@');
 
   const cfg = aba_(ss, 'Config', ['Chave', 'Valor', 'Explicação']);
   cfg.getRange('B:B').setNumberFormat('@');

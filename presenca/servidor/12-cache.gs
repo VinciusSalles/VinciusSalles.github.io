@@ -16,13 +16,13 @@ function cacheLer_(chave) {
   try { return JSON.parse(txt); } catch (e) { return null; }
 }
 
-function cacheGravar_(chave, valor) {
+function cacheGravar_(chave, valor, seg) {
   try {
     const txt = JSON.stringify(valor), TAM = 90000, obj = {};
     let n = 0;
     for (let i = 0; i < txt.length; i += TAM) obj[chave + ':' + (n++)] = txt.slice(i, i + TAM);
     obj[chave + ':n'] = String(n);
-    CacheService.getScriptCache().putAll(obj, CACHE_SEG);
+    CacheService.getScriptCache().putAll(obj, seg || CACHE_SEG);
   } catch (e) { /* sem cache, segue normal */ }
 }
 

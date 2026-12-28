@@ -1,5 +1,5 @@
 // Base: atalhos, memória do celular, servidor (api), mensagens, GPS e troca de telas
-import { API_URL } from './config.js?v=202612272249';
+import { API_URL } from './config.js?v=202612272257';
 
 
 export const $ = id => document.getElementById(id);
@@ -63,4 +63,13 @@ export function aparelho(){
   return id;
 }
 
-export function mostrar(v){ ['vAluno','vLogin','vProf','vInicio','vFichaProf','vCartaz'].forEach(x => $(x).classList.toggle('oculto', x !== v)); }
+export function mostrar(v){ ['vAluno','vLogin','vProf','vInicio','vFichaProf','vCartaz','vSec'].forEach(x => $(x).classList.toggle('oculto', x !== v)); }
+
+export const dataBr = d => d ? d.split('-').reverse().join('/') : '';
+export const bot = (cls, txt, ao) => { const b = el('button', cls, txt); b.type = 'button'; if (ao) b.addEventListener('click', ao); return b; };
+// Rótulo com o campo dentro
+export function campo(rot, tipo, nome, mais){
+  const l = el('label', '', rot), i = el(tipo === 'select' || tipo === 'textarea' ? tipo : 'input');
+  if (i.tagName === 'INPUT') i.type = tipo;
+  i.name = nome; Object.assign(i, mais || {}); l.appendChild(i); return l;
+}

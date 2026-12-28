@@ -1,5 +1,7 @@
 // Ficha do atleta: desenho da faixa, barra do graduômetro, ranking, foto 3x4 e painel do aluno
-import { aparelho, api, apiPost, el, guardado, guardarFicha, ls, plural } from './base.js?v=202612272249';
+import { aparelho, api, apiPost, el, guardado, guardarFicha, ls, plural } from './base.js?v=202612272257';
+import { cardCamps, cardCurriculo, cardRitmo, linhaResultado } from './evolucao.js?v=202612272257';
+import { faixaCard } from './card.js?v=202612272257';
 
 /* ---------------- FAIXA, XP E RANKING ---------------- */
 export const CORES = { branca:'#f2f0ea', cinza:'#8b8f95', amarela:'#f2c418', laranja:'#f07f1d', verde:'#2e8b3e',
@@ -95,6 +97,7 @@ export async function fichaNoRanking(x, linha){
     fotoAtual = r.foto || '';
     const c = cardFicha(r.nome, r.ficha, r.progresso, null, { soLeitura: true });
     if (r.progresso.encontrado) c.appendChild(barraXp(r.progresso.pct));
+    if (r.resultados && r.resultados.length){ const d = el('div', 'sep'); d.appendChild(el('h3', '', 'Campeonatos')); r.resultados.forEach(v => d.appendChild(linhaResultado(v))); c.appendChild(d); }
     box.appendChild(c);
   };
   const salva = guardado(chave);
@@ -232,8 +235,13 @@ export function cardFicha(nome, f, p, alvo, opc){
 export function painelAluno(alvo, r){
   alvo.textContent = '';
   if (!r || !r.progresso) return;
+  const x = r.extra;
+  if (x && x.avisos.length){ const c = el('div', 'card mural'); c.appendChild(el('h3', '', 'Avisos da academia')); x.avisos.forEach(t => c.appendChild(el('p', '', t))); alvo.appendChild(c); }
+  if (x) x.cards.forEach(k => alvo.appendChild(faixaCard(k, r.nome)));
   alvo.appendChild(cardProgresso(r));
+  if (x) alvo.appendChild(cardRitmo(alvo, x));
   if (r.ficha){ fotoAtual = r.foto || ''; alvo.appendChild(cardFicha(r.nome, r.ficha, r.progresso)); }
+  if (x){ alvo.appendChild(cardCurriculo(alvo, x)); if (x.camps.length) alvo.appendChild(cardCamps(alvo, x)); }
   alvo.appendChild(el('h2', '', 'Ranking de presença'));
   alvo.appendChild(cardRanking(r, 10, fichaNoRanking));
 }

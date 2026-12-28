@@ -83,6 +83,7 @@ function acaoFichaPublica_(p) {
   const f = ficha_(ctx, a), pr = progresso_(ctx, a);
   return {
     ok: true, nome: a.nome, foto: fotoDe_(a.pin),
+    resultados: resultadosDe_(a.pin, true),
     ficha: { idade: f.idade, categoriaIdade: f.categoriaIdade, sexo: f.sexo, categoriaPeso: f.categoriaPeso },
     progresso: { faixa: pr.faixa, grau: pr.grau, nomeAtual: pr.nomeAtual, pct: pr.pct, encontrado: pr.encontrado, topo: pr.topo }
   };
@@ -97,7 +98,8 @@ function painelAluno_(ctx, a) {
     progresso: progresso_(ctx, a),
     mesNome: MESES[Number(mes.slice(5, 7)) - 1],
     rankingMes: publico_(ranking_(ctx, mes), a.pin),
-    rankingGeral: publico_(ranking_(ctx, ''), a.pin)
+    rankingGeral: publico_(ranking_(ctx, ''), a.pin),
+    extra: extraAluno_(ctx, a)
   };
 }
 

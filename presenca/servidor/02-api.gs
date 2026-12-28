@@ -22,6 +22,17 @@ function doGet(e) {
       case 'professores': out = acaoProfessores_(p); break;
       case 'fichaPublica': out = acaoFichaPublica_(p); break;
       case 'relatorio':    out = acaoRelatorio_(p); break;
+      case 'mensalidades':     out = acaoMensalidades_(p); break;
+      case 'mensalidadePagar': out = acaoMensalidadePagar_(p); break;
+      case 'mensalidadeAluno': out = acaoMensalidadeAluno_(p); break;
+      case 'meta':             out = acaoMeta_(p); break;
+      case 'interesse':        out = acaoInteresse_(p); break;
+      case 'resultado':        out = acaoResultado_(p); break;
+      case 'resultadoSituacao': out = acaoResultadoSituacao_(p); break;
+      case 'equipe':           out = acaoEquipe_(p); break;
+      case 'aviso':            out = acaoAviso_(p); break;
+      case 'campeonato':       out = acaoCampeonato_(p); break;
+      case 'cardMenor':        out = acaoCardMenor_(p); break;
       case 'ping':      out = { ok: true }; break;
       default:          out = { ok: false, erro: 'Ação inválida.' };
     }

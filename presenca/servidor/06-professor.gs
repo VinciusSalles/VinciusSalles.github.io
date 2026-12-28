@@ -27,7 +27,8 @@ function acaoLista_(p) {
     localDefinido: !!ctx.cfg.LAT && !!ctx.cfg.LNG, raio: Number(ctx.cfg.RAIO_M || 80),
     mesNome: MESES[Number(mes.slice(5, 7)) - 1],
     rankingMes: publico_(ranking_(ctx, mes), '', true), rankingGeral: publico_(ranking_(ctx, ''), '', true),
-    alunos: alunos,
+    alunos: alunos, sumidos: sumidos_(ctx), aniversarios: aniversarios_(ctx),
+    resPend: lerExtra_().res.filter(function (x) { return x.sit === 'pendente'; }).length,
     pedidos: []   // pedido de confirmação foi removido do site; não lê mais a aba Pedidos
   };
 }

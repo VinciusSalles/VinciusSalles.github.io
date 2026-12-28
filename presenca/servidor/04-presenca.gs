@@ -6,7 +6,11 @@ function acaoPresenca_(p) {
   if (r.ok) {
     const ctx = carregar_();
     const a = acharAluno_(ctx, r.pin);
-    if (a) Object.assign(r, painelAluno_(ctx, a));
+    if (a) {
+      Object.assign(r, painelAluno_(ctx, a));
+      // Só aqui: nesta altura o celular e o local já foram conferidos. Não vai para a ficha nem para o ranking.
+      r.lembrete = lembreteMensalidade_(ctx, a);
+    }
   }
   delete r.pin;
   return r;

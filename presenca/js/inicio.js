@@ -1,6 +1,6 @@
 // Tela inicial: "Minha ficha" pelo código e lista de professores
-import { $, aparelho, api, el, guardado, guardar, ls, mostrar, msg, plural } from './base.js?v=202612272249';
-import { cardFicha, desenhoFaixa, fotoSoLeitura, painelAluno, setFotoAtual } from './ficha.js?v=202612272249';
+import { $, aparelho, api, el, guardado, guardar, ls, mostrar, msg, plural } from './base.js?v=202612272257';
+import { cardFicha, desenhoFaixa, fotoSoLeitura, painelAluno, setFotoAtual } from './ficha.js?v=202612272257';
 
 /* ---------------- INÍCIO / MEU PROGRESSO ---------------- */
 export async function verProgresso(){
