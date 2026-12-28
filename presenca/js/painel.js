@@ -1,7 +1,7 @@
 // Painel da academia: alunos ativos, perfil da turma e frequência (tela do professor)
-import { $, api, el, msg, plural } from './base.js?v=202612282101';
-import { corFaixa } from './ficha.js?v=202612282101';
-import { abrirFicha, alunosProfAtual, senha } from './professor.js?v=202612282101';
+import { $, api, el, msg, plural } from './base.js?v=202612282220';
+import { corFaixa } from './ficha.js?v=202612282220';
+import { abrirFicha, alunosProfAtual, senha } from './professor.js?v=202612282220';
 
 const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -56,7 +56,7 @@ function barras(lista, valor, texto, cor){
   });
   return box;
 }
-function colunas(lista, valor, texto){
+export function colunas(lista, valor, texto){
   const box = el('div', 'pv'), max = Math.max(...lista.map(x => valor(x) || 0), 1);
   lista.forEach(x => {
     const c = el('div'), b = el('i'), v = valor(x);

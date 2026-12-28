@@ -14,6 +14,7 @@ O sistema é dividido em blocos. Cada bloco cuida de uma parte só, e as partes 
 | `js/aluno.js` | Tela que abre ao ler o QR Code: confirma a presença com GPS |
 | `js/inicio.js` | Tela inicial: "Minha ficha" pelo código e lista de professores |
 | `js/professor.js` | Tela do professor: QR Code, presentes, progresso, fichas, graduação, cartaz e professores |
+| `js/dashboard.js` | Início do professor (números do dia, avisos) e as cinco abas |
 | `js/relatorio.js` | Relatório mensal de presença |
 | `js/painel.js` | Painel do professor: ativos, faixa, idade, frequência, alunos novos e quem está treinando menos |
 | `js/evolucao.js` | Na ficha do aluno: sequência, meta do mês, medalhas, currículo e próximos campeonatos |

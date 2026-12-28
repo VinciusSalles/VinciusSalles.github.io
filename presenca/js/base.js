@@ -1,5 +1,5 @@
 // Base: atalhos, memória do celular, servidor (api), mensagens, GPS e troca de telas
-import { API_URL } from './config.js?v=202612282101';
+import { API_URL } from './config.js?v=202612282220';
 
 
 export const $ = id => document.getElementById(id);

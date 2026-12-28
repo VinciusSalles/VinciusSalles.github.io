@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icone.jpg">
 <title>Graduômetro</title>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/estilo.css?v=202612282101">
+<link rel="stylesheet" href="css/estilo.css?v=202612282220">
 </head>
 <body>
 <div class="topo"></div>
@@ -45,41 +45,83 @@
     <div id="msgLogin" class="msg"></div>
   </section>
 
-  <!-- ===== PROFESSOR: PAINEL ===== -->
+  <!-- ===== PROFESSOR: DASHBOARD (5 abas; cada função fica numa delas) ===== -->
   <section id="vProf" class="oculto">
-    <h1>Aponte a câmera aqui</h1>
-    <p>O código muda sozinho a cada poucos segundos. Foto ou print não funciona depois.</p>
-    <div id="qr" aria-label="QR Code da presença"></div>
-    <div class="barra"><i id="barra"></i></div>
-    <p class="semqr">Aluno sem conseguir ler? Toque no nome dele em <b>Progresso dos alunos</b> e use <b>Marcar presença de hoje</b>.</p>
+    <nav id="navProf" aria-label="Partes da tela do professor">
+      <img src="logo.jpg" alt="" width="44" height="44">
+      <button type="button" data-ir="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg><span>Início</span></button>
+      <button type="button" data-ir="aula"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></svg><span>Aula</span></button>
+      <button type="button" data-ir="alunos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500c2.200.8 3.500 2.700 3.500 5.500"/></svg><span>Alunos</span></button>
+      <button type="button" data-ir="numeros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg><span>Números</span></button>
+      <button type="button" data-ir="mais"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Mais</span></button>
+    </nav>
+    <div class="corpo">
     <div id="msgProf" class="msg"></div>
 
-    <div class="num">
-      <div><b id="nPres">0</b><span>presentes hoje</span></div>
-      <div><b id="nAlunos">0</b><span>alunos cadastrados</span></div>
-      <div><b id="nRec">0</b><span>tentativas recusadas</span></div>
+    <div class="aba" id="abaInicio">
+      <div class="ola"><img src="logo.jpg" alt="Logo da equipe" width="48" height="48"><div><h1 id="olaTit">Olá, professor</h1><p id="olaData"></p></div></div>
+      <button type="button" id="btnAbrirQr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></svg>Abrir QR Code da aula</button>
+      <div class="tiles" id="tiles"></div>
+      <div class="duas">
+        <div class="card"><h3>Para ver hoje</h3><div id="paraVer"></div></div>
+        <div class="card"><h3>Presentes nas últimas aulas</h3><div id="ultAulas"></div></div>
+        <div class="card" id="cardTop"><h3 id="topTit">Quem mais treinou</h3><div id="topMes"></div><button type="button" class="lk" id="verRanking">Ver ranking completo</button></div>
+      </div>
     </div>
 
-    <h2>Presentes hoje</h2>
-    <ul id="lista"><li><span>Ninguém ainda.</span></li></ul>
+    <div class="aba oculto" id="abaAula">
+      <h1>Aponte a câmera aqui</h1>
+      <p>O código muda sozinho a cada poucos segundos. Foto ou print não funciona depois.</p>
+      <div class="duas">
+        <div>
+          <div id="qr" aria-label="QR Code da presença"></div>
+          <div class="barra"><i id="barra"></i></div>
+          <p class="semqr">Aluno sem conseguir ler? Abra <b>Alunos</b>, toque no nome dele e use <b>Marcar presença de hoje</b>.</p>
+        </div>
+        <div>
+          <div class="num">
+            <div><b id="nPres">0</b><span>presentes</span></div>
+            <div><b id="nAlunos">0</b><span>alunos</span></div>
+            <div><b id="nRec">0</b><span>recusadas</span></div>
+          </div>
+          <h2>Presentes hoje</h2>
+          <ul id="lista"><li><span>Ninguém ainda.</span></li></ul>
+        </div>
+      </div>
+    </div>
 
-    <h2>Ranking de presença</h2>
-    <div id="rankingProf"></div>
-
+    <div class="aba oculto" id="abaAlunos">
+      <h1>Alunos</h1>
     <details id="detAlunos">
       <summary>Progresso dos alunos <span id="resumoAptos"></span></summary>
       <p style="margin-top:8px">Toque em Graduar quando entregar a faixa ou o grau. A barra do aluno recomeça do zero para a próxima graduação.</p>
       <div id="msgAlunos" class="msg"></div>
       <div id="alunosProf"></div>
     </details>
+    <details id="detSum">
+      <summary>Sentindo falta <span id="qSum"></span></summary>
+      <p style="margin-top:8px">Alunos há vários dias sem treinar, mesmo com aula na academia. Uma mensagem sua pode trazer de volta.</p>
+      <div id="sumidos"></div>
+    </details>
+    <details id="detNiv">
+      <summary>Aniversariantes do mês <span id="qNiv"></span></summary>
+      <div id="niver"></div>
+    </details>
+    <details id="detEve">
+      <summary>Evento de graduação <span id="qEve"></span></summary>
+      <p style="margin-top:8px">Marque quem vai graduar e veja o que comprar. Isto é só a lista: a graduação continua no botão Graduar de cada aluno.</p>
+      <div id="evento"></div>
+    </details>
+    </div>
 
+    <div class="aba oculto" id="abaNumeros">
+      <h1>Números</h1>
     <details id="detPai">
-      <summary>Painel do professor</summary>
+      <summary>Painel da turma</summary>
       <p style="margin-top:8px">Quem está ativo, o perfil da turma e quem começou a treinar menos.</p>
       <div id="msgPai" class="msg"></div>
       <div id="painelProf"></div>
     </details>
-
     <details id="detRel">
       <summary>Relatório mensal</summary>
       <p style="margin-top:8px">Treinos de cada aluno no mês, de quem mais treinou para quem menos treinou. Toque no nome para abrir a ficha.</p>
@@ -92,61 +134,48 @@
       <div id="msgRel" class="msg"></div>
       <div id="relLista"></div>
     </details>
-
-    <details id="detSum">
-      <summary>Sentindo falta <span id="qSum"></span></summary>
-      <p style="margin-top:8px">Alunos há vários dias sem treinar, mesmo com aula na academia. Uma mensagem sua pode trazer de volta.</p>
-      <div id="sumidos"></div>
-    </details>
-
-    <details id="detNiv">
-      <summary>Aniversariantes do mês <span id="qNiv"></span></summary>
-      <div id="niver"></div>
-    </details>
-
-    <details id="detEve">
-      <summary>Evento de graduação <span id="qEve"></span></summary>
-      <p style="margin-top:8px">Marque quem vai graduar e veja o que comprar. Isto é só a lista: a graduação continua no botão Graduar de cada aluno.</p>
-      <div id="evento"></div>
-    </details>
-
-    <details id="detMur">
-      <summary>Mural de avisos</summary>
-      <p style="margin-top:8px">O aviso aparece para todos os alunos na ficha e ao registrar a presença.</p>
-      <div id="mural"></div>
-    </details>
-
-    <details id="detCam">
-      <summary>Campeonatos <span id="qRes"></span></summary>
-      <div id="camps"></div>
-    </details>
-
-    <details id="detCard">
-      <summary>Card do Instagram para menores</summary>
-      <p style="margin-top:8px">Marque só quem tem autorização da mãe, do pai ou do responsável. Adultos com data de nascimento já podem usar.</p>
-      <div id="menores"></div>
-    </details>
-
     <details id="detMen">
       <summary>Mensalidades</summary>
       <p style="margin-top:8px">Confirme quem pagou. Quem estiver em aberto vê um lembrete ao registrar a presença, só no próprio celular.</p>
       <div id="menProf"></div>
     </details>
+    <details id="detRank">
+      <summary>Ranking de presença</summary>
+      <div id="rankingProf"></div>
+    </details>
+    </div>
 
+    <div class="aba oculto" id="abaMais">
+      <h1>Mais</h1>
+    <details id="detMur">
+      <summary>Mural de avisos</summary>
+      <p style="margin-top:8px">O aviso aparece para todos os alunos na ficha e ao registrar a presença.</p>
+      <div id="mural"></div>
+    </details>
+    <details id="detCam">
+      <summary>Campeonatos <span id="qRes"></span></summary>
+      <div id="camps"></div>
+    </details>
+    <details id="detCard">
+      <summary>Card do Instagram para menores</summary>
+      <p style="margin-top:8px">Marque só quem tem autorização da mãe, do pai ou do responsável. Adultos com data de nascimento já podem usar.</p>
+      <div id="menores"></div>
+    </details>
     <details id="detProfs">
       <summary>Professores</summary>
       <p style="margin-top:8px">Toque no nome para ver a ficha e enviar a foto 3x4. Professores não marcam presença.</p>
       <div id="profsProf"></div>
     </details>
-
-    <h2>QR Code impresso</h2>
-    <p>Um QR Code fixo para colar na academia. Ele só registra presença dentro da academia, no celular de cada aluno.</p>
-    <button class="sec" id="btnCartaz">Ver cartaz para imprimir</button>
-
-    <h2>Local da aula</h2>
-    <p id="txtLocal">Esteja na academia e toque no botão para gravar a localização dela.</p>
-    <button class="sec" id="btnLocal">Usar minha localização atual como local da aula</button>
-    <button class="sec" id="btnSair">Sair</button>
+    <details id="detLocal">
+      <summary>QR Code impresso e local da aula</summary>
+      <p style="margin-top:8px">Um QR Code fixo para colar na academia. Ele só registra presença dentro da academia, no celular de cada aluno.</p>
+      <button class="sec" id="btnCartaz">Ver cartaz para imprimir</button>
+      <p id="txtLocal" style="margin-top:22px">Esteja na academia e toque no botão para gravar a localização dela.</p>
+      <button class="sec" id="btnLocal">Usar minha localização atual como local da aula</button>
+    </details>
+      <button class="sec" id="btnSair">Sair</button>
+    </div>
+    </div>
   </section>
 
   <!-- ===== SECRETARIA: SÓ MENSALIDADES ===== -->
@@ -218,18 +247,19 @@
 </dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<link rel="modulepreload" href="js/config.js?v=202612282101">
-<link rel="modulepreload" href="js/base.js?v=202612282101">
-<link rel="modulepreload" href="js/ficha.js?v=202612282101">
-<link rel="modulepreload" href="js/aluno.js?v=202612282101">
-<link rel="modulepreload" href="js/inicio.js?v=202612282101">
-<link rel="modulepreload" href="js/professor.js?v=202612282101">
-<link rel="modulepreload" href="js/relatorio.js?v=202612282101">
-<link rel="modulepreload" href="js/painel.js?v=202612282101">
-<link rel="modulepreload" href="js/evolucao.js?v=202612282101">
-<link rel="modulepreload" href="js/card.js?v=202612282101">
-<link rel="modulepreload" href="js/academia.js?v=202612282101">
-<link rel="modulepreload" href="js/mensalidades.js?v=202612282101">
-<script type="module" src="js/app.js?v=202612282101"></script>
+<link rel="modulepreload" href="js/config.js?v=202612282220">
+<link rel="modulepreload" href="js/base.js?v=202612282220">
+<link rel="modulepreload" href="js/ficha.js?v=202612282220">
+<link rel="modulepreload" href="js/aluno.js?v=202612282220">
+<link rel="modulepreload" href="js/inicio.js?v=202612282220">
+<link rel="modulepreload" href="js/professor.js?v=202612282220">
+<link rel="modulepreload" href="js/relatorio.js?v=202612282220">
+<link rel="modulepreload" href="js/painel.js?v=202612282220">
+<link rel="modulepreload" href="js/dashboard.js?v=202612282220">
+<link rel="modulepreload" href="js/evolucao.js?v=202612282220">
+<link rel="modulepreload" href="js/card.js?v=202612282220">
+<link rel="modulepreload" href="js/academia.js?v=202612282220">
+<link rel="modulepreload" href="js/mensalidades.js?v=202612282220">
+<script type="module" src="js/app.js?v=202612282220"></script>
 </body>
 </html>

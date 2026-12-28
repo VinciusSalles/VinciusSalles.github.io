@@ -1,8 +1,9 @@
 // Tela do professor: login, QR Code, presentes, progresso, fichas, graduação, cartaz e professores
-import { $, api, el, guardado, guardar, guardarFicha, ls, mostrar, msg, plural, posicao } from './base.js?v=202612282101';
-import { barraXp, cardFicha, cardProgresso, cardRanking, desenhoFaixa, norm, setFotoAtual } from './ficha.js?v=202612282101';
-import { pintarEvento, pintarSumidos } from './academia.js?v=202612282101';
-import { pintarMen } from './mensalidades.js?v=202612282101';
+import { $, api, el, guardado, guardar, guardarFicha, ls, mostrar, msg, plural, posicao } from './base.js?v=202612282220';
+import { barraXp, cardFicha, cardProgresso, cardRanking, desenhoFaixa, norm, setFotoAtual } from './ficha.js?v=202612282220';
+import { pintarEvento, pintarSumidos } from './academia.js?v=202612282220';
+import { pintarMen } from './mensalidades.js?v=202612282220';
+import { carregarInicio, pintarInicio } from './dashboard.js?v=202612282220';
 
 /* ---------------- PROFESSOR ---------------- */
 export let senha = ls.get('presenca_senha') || '';
@@ -34,6 +35,7 @@ export async function entrar(){
     ultimo = '';
     pintarProf(r);
     carregarProfsProf();
+    carregarInicio();
     ciclarQr();
     clearInterval(tLista); tLista = setInterval(atualizarProf, 15000);
     manterTelaLigada();
@@ -46,6 +48,8 @@ export async function manterTelaLigada(){
 
 export async function ciclarQr(){
   clearTimeout(tQr);
+  // o código só é pedido ao servidor com a aba Aula aberta
+  if ($('vProf').classList.contains('oculto') || $('abaAula').classList.contains('oculto')){ tQr = setTimeout(ciclarQr, 1000); return; }
   try {
     const r = await api({ acao:'token', senha });
     if (!r.ok) throw new Error(r.erro);
@@ -97,6 +101,7 @@ export function pintarProf(r){
   pintarAlunos(r.alunos || []);
   pintarSumidos(r);
   pintarEvento();
+  pintarInicio(r);
 
   $('txtLocal').textContent = r.localDefinido
     ? 'Local gravado. Alunos a até ' + r.raio + ' m dele conseguem registrar. Toque abaixo se quiser regravar.'
