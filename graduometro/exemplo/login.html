@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar no Graduômetro</title>
+<meta name="description" content="Acesso de alunos e professores ao Graduômetro.">
+<link rel="canonical" href="https://vinciussalles.github.io/graduometro/exemplo/login.html">
+<meta name="robots" content="noindex, follow">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="Graduômetro">
+<meta property="og:title" content="Entrar no Graduômetro">
+<meta property="og:description" content="Acesso de alunos e professores ao Graduômetro.">
+<meta property="og:url" content="https://vinciussalles.github.io/graduometro/exemplo/login.html">
+<meta property="og:image" content="https://vinciussalles.github.io/graduometro/exemplo/assets/compartilhar.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#101012">
+<link rel="icon" href="assets/favicon.png" sizes="96x96" type="image/png">
+<link rel="apple-touch-icon" href="assets/favicon.png">
+<link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/letra.js"></script>
+</head>
+<body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+<style>
+body{min-height:100dvh;display:flex;flex-direction:column}.log{width:100%;max-width:460px;margin:0 auto;padding:30px 20px 40px;flex:1}
+.equipe{display:block;width:112px;height:112px;border-radius:50%;margin:0 auto 18px}.log h1{font-size:34px;text-align:center}.log>p{text-align:center;margin:10px auto 22px}
+.abas{border:0;margin:0 0 18px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}.abas legend{position:absolute;clip-path:inset(50%)}
+.abas label{position:relative;display:grid;place-items:center;min-height:50px;border:2px solid var(--line);border-radius:14px;font-weight:700;color:var(--mute);cursor:pointer}
+.abas input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}.abas label:has(:checked){border-color:var(--xp);color:var(--ink)}.abas label:has(:focus-visible){outline:3px solid #fff;outline-offset:2px}
+.campo{display:block;font-weight:700;margin-bottom:6px}.txt{width:100%;font:inherit;font-size:22px;padding:13px;border-radius:12px;border:2px solid #45454c;background:#0c0c0e;color:var(--ink);text-align:center}.txt:focus{outline:none;border-color:var(--belt)}#codigo{letter-spacing:.15em}
+.log .bt{width:100%;margin-top:14px}.aviso{color:var(--ink);font-weight:700;margin:14px 0 0;padding:12px 14px;border:2px solid var(--belt);border-radius:14px;background:rgba(214,43,43,.15);font-size:16px}.aviso:empty{display:none}
+.aju{font-size:15px;margin:14px 0 0;text-align:center}.pe{text-align:center;font-size:15px;color:var(--mute);padding:0 20px 30px}.pe a{display:inline-block;padding:11px 8px}
+@media(max-width:480px),(max-height:700px){.log{padding-block:18px 20px}.equipe{width:88px;height:88px;margin-bottom:12px}.log h1{font-size:30px}.log>p{margin:8px auto 16px}}
+@media(max-width:480px){.letra-g .abas{grid-template-columns:1fr}}
+.so{position:static}.so .w{min-height:0}
+</style>
+<div class="topo so"></div>
+<p class="demo"><span class="w">Tela de exemplo. Não digite sua senha de verdade.</span></p>
+<main class="log" id="conteudo"><img class="equipe" src="assets/equipe.jpg" alt="Equipe 480 Jiu-Jitsu" width="112" height="112">
+<h1>Entrar</h1><p>Aluno vê a própria ficha. A equipe abre a aula ou as mensalidades.</p>
+<form class="card" id="login" novalidate>
+<fieldset class="abas"><legend>Quem está entrando</legend><label><input type="radio" name="quem" value="aluno" checked>Sou aluno</label><label><input type="radio" name="quem" value="professor">Sou da equipe</label></fieldset>
+<div id="cAluno"><label class="campo" for="codigo">Código de aluno</label><input class="txt" id="codigo" inputmode="numeric" autocomplete="off" maxlength="10"></div>
+<div id="cProf" hidden><label class="campo" for="senha">Senha</label><input class="txt" id="senha" type="password" autocomplete="off"></div>
+<button class="bt" id="ir">Entrar</button><p class="aviso" id="aviso" role="alert"></p>
+<p class="aju" id="ajuda">Esqueceu o código? Peça ao seu professor.</p></form></main>
+<div class="pe"><a href="index.html">Conheça o Graduômetro</a></div>
+<script src="assets/login.js" defer></script>
+</body>
+</html>

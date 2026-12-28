@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graduômetro: controle de presença para jiu-jitsu</title>
+<meta name="description" content="Presença por QR Code confirmada no local da aula e uma barra que mostra ao aluno quanto falta para a próxima faixa. Feito para academias de jiu-jitsu.">
+<link rel="canonical" href="https://vinciussalles.github.io/graduometro/exemplo/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="Graduômetro">
+<meta property="og:title" content="Graduômetro: controle de presença para jiu-jitsu">
+<meta property="og:description" content="Presença por QR Code confirmada no local da aula e uma barra que mostra ao aluno quanto falta para a próxima faixa. Feito para academias de jiu-jitsu.">
+<meta property="og:url" content="https://vinciussalles.github.io/graduometro/exemplo/">
+<meta property="og:image" content="https://vinciussalles.github.io/graduometro/exemplo/assets/compartilhar.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="noindex, follow">
+<meta name="theme-color" content="#101012">
+<link rel="icon" href="assets/favicon.png" sizes="96x96" type="image/png">
+<link rel="apple-touch-icon" href="assets/favicon.png">
+<link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/letra.js"></script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "WebApplication",
+ "name": "Graduômetro",
+ "url": "https://vinciussalles.github.io/graduometro/exemplo/",
+ "applicationCategory": "SportsApplication",
+ "operatingSystem": "Web",
+ "inLanguage": "pt-BR",
+ "description": "Controle de presença por QR Code com localização e barra de progresso até a próxima graduação no jiu-jitsu.",
+ "image": "https://vinciussalles.github.io/graduometro/exemplo/assets/compartilhar.png"
+}
+</script>
+</head>
+<body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+<div class="topo"><div class="w">
+<a class="marca" href="#conteudo"><svg viewBox="0 0 36 36" aria-hidden="true"><clipPath id="fx"><rect x="1" y="9" width="34" height="18" rx="3"/></clipPath><g clip-path="url(#fx)"><path class="fc" fill="#1f56b8" d="M0 8h36v20H0z"/><path class="fp" fill="#0b0b0b" d="M14 8h16v20H14z"/><path class="fg" d="M20.2 8v20M23.8 8v20" stroke="#fff" stroke-width="1.9"/></g><rect x="1" y="9" width="34" height="18" rx="3" fill="none" stroke="#f2f0ea" stroke-width="1.6"/></svg><span>Graduômetro</span></a>
+<nav aria-label="Principal"><a href="#como-funciona">Como funciona</a><a href="#recursos">Recursos</a><a href="#graduacao">Graduação</a><a href="#duvidas">Dúvidas</a></nav>
+<a class="bt sec" href="login.html">Entrar</a>
+<details class="menu"><summary aria-label="Menu"><i></i></summary><nav aria-label="Menu"><a href="#como-funciona">Como funciona</a><a href="#recursos">Recursos</a><a href="#graduacao">Graduação</a><a href="#duvidas">Dúvidas</a><a href="#contato">Contato</a></nav></details>
+</div></div>
+<p class="demo"><span class="w">Página de exemplo. Nomes e números são fictícios.</span></p>
+<main id="conteudo">
+<style>
+.hero{padding-block:clamp(36px,5vw,72px)}.hero .w{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,400px);gap:40px 72px;align-items:center}
+.hero .txt p{font-size:20px;margin:20px 0 28px;max-width:44ch}.acoes{display:flex;flex-wrap:wrap;gap:12px}
+.cel{border:2px solid #45454c;border-radius:34px;background:#0c0c0e;padding:20px 16px 14px;box-shadow:0 0 0 7px #000}
+.fcab{display:flex;gap:14px;align-items:center;margin-bottom:14px}.foto{width:76px;aspect-ratio:3/4;flex:none;border-radius:10px;border:2px solid #3a3a40;background:#141417;overflow:hidden}.foto svg{display:block;width:100%;height:100%}
+.cel .xp{margin-top:14px}.cel .prox{font-size:15px;margin:8px 0 0}.cel h2{font-size:18px;margin:18px 2px 4px}.cel .lista{padding:0 6px}
+.arr{margin-top:22px}.arr label{display:block;font-weight:700}.arr small{color:var(--mute);font-size:14px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--belt);cursor:grab}
+@media(max-width:900px){.hero .w{grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:32px}.hero .txt p{font-size:18px;margin:16px 0 22px}
+input[type=range]{appearance:none;-webkit-appearance:none;background:none}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:#45454c}input[type=range]::-moz-range-track{height:10px;border-radius:5px;background:#45454c}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-11px;border:3px solid #fff;border-radius:50%;background:var(--belt)}input[type=range]::-moz-range-thumb{box-sizing:border-box;width:32px;height:32px;border:3px solid #fff;border-radius:50%;background:var(--belt)}}
+@media(max-width:640px){.hero{padding-block:28px 40px}.hero .w{grid-template-columns:minmax(0,1fr);gap:34px}.hero .cx{max-width:420px;width:100%;margin:0 auto}.acoes .bt{flex:1 1 100%}
+.cel{margin-inline:5px;padding:14px 12px 10px;border-radius:28px;box-shadow:0 0 0 5px #000}.cel .card{padding:14px}.foto{width:60px}.cel h2{margin-top:14px}.arr{margin-top:18px}}
+/* no celular, ficha e controle cabem juntos na tela: a letra ampliada só cresce até 8% aqui dentro (--k) */
+@media(max-width:640px){.hero .cx{--k:calc(min(1.08,var(--z,1))/var(--z,1))}
+.cel{padding:10px 10px 6px}.cel .card{padding:12px 14px}.fcab{margin-bottom:10px}.foto{width:48px}.cel .faixa-g{height:32px}.cel .xp{margin-top:10px;height:14px}
+.cel .rot{font-size:calc(14px*var(--k))}.cel .grad{font-size:calc(24px*var(--k))}.cel .prox{font-size:calc(14.5px*var(--k));margin-top:6px}
+.cel h2{font-size:calc(17px*var(--k));margin:10px 2px 0}.cel .rk{font-size:calc(15.5px*var(--k));padding-block:5px}.cel .q{font-size:calc(14.5px*var(--k))}.cel .pos{width:26px;height:26px;font-size:calc(14px*var(--k))}
+.arr{margin-top:12px}.arr label{font-size:calc(17px*var(--k))}.arr small{display:block;font-size:calc(13.5px*var(--k));line-height:1.35}}
+@media(max-width:379px){.cel .grad{font-size:calc(21px*var(--k))}.cel .rk{gap:7px;font-size:calc(14.5px*var(--k))}.cel .q,.cel .prox{font-size:calc(13.5px*var(--k))}.arr small{font-size:calc(13px*var(--k))}}
+@media(max-width:350px){.fcab{gap:10px}.cel .grad{font-size:calc(19px*var(--k))}.cel .card{padding-inline:10px}.cel .rk{font-size:calc(13px*var(--k))}.cel .q,.cel .prox{font-size:calc(13px*var(--k));letter-spacing:-.01em}}
+/* telas baixas: o ranking sai para o controle não ficar longe da faixa */
+@media(max-width:640px) and (max-height:590px){.cel h2,.cel .lista{display:none}.cel{padding-bottom:10px}}
+</style>
+<section class="hero"><div class="w">
+<div class="txt"><h1>Presença no <span class="nq">jiu-jitsu</span>, com a próxima faixa à vista</h1>
+<p>O aluno lê o QR Code na academia e confirma o treino. O Graduômetro soma e mostra quanto falta para a próxima graduação.</p>
+<div class="acoes"><a class="bt" href="#contato">Quero na minha academia</a><a class="bt sec" href="#como-funciona">Ver como funciona</a></div></div>
+<div class="cx"><div class="cel">
+<div class="card"><div class="fcab"><div class="foto"><svg viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="30" r="13" fill="#55555f"/><path d="M4 80Q6 50 30 50Q54 50 56 80Z" fill="#f2f0ea"/><path d="M20 52L31 72L41 52" fill="none" stroke="#8b8f95" stroke-width="4"/></svg></div>
+<div aria-live="polite"><p class="rot">Rafael Lima</p><output class="grad" id="onde" for="meses">Faixa Branca</output></div></div>
+<div class="faixa-g" id="faixa" aria-hidden="true"><div class="pont" id="pont"></div></div>
+<div class="xp" aria-hidden="true"><i id="resto"></i></div><p class="prox" id="falta">Próxima graduação: Branca 1º grau</p></div>
+<h2>Ranking do mês</h2><div class="lista"><div class="rk"><span class="pos p1">1</span><span class="dot" style="--cor:#1f56b8"></span><span>Camila Souza</span><span class="q">14 treinos</span></div><div class="rk eu"><span class="pos p2">2</span><span class="dot" id="cor" style="--cor:#f2f0ea"></span><span>Rafael Lima (você)</span><span class="q">12 treinos</span></div><div class="rk"><span class="pos p3">3</span><span class="dot" style="--cor:#6a2c9e"></span><span>Bruno Alves</span><span class="q">11 treinos</span></div></div></div>
+<div class="arr"><label for="meses">Arraste: <span id="tempo">15 meses</span> de treino</label><input type="range" id="meses" min="0" max="66" step="0.5" value="28"><small>Exemplo com 2 treinos por semana. Nomes fictícios.</small></div></div>
+</div></section>
+
+<style>
+.como{background:#17171a;border-block:1px solid var(--line)}.como .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px 72px;align-items:center}
+.como ol{list-style:none;margin:26px 0 0;padding:0;counter-reset:p}.como li{counter-increment:p;display:grid;grid-template-columns:56px minmax(0,1fr);padding:18px 0;border-top:1px solid var(--line)}
+.como li::before{content:counter(p);width:38px;height:38px;border-radius:50%;background:var(--belt);display:grid;place-items:center;font-weight:900;font-size:19px}
+.como svg text{font-size:calc(22px/var(--z,1))}.como li p{margin:0}.como svg{width:100%;height:auto;display:block;border-radius:18px;border:1px solid var(--line)}
+@media(max-width:900px){.como .w{gap:32px}.como li{grid-template-columns:50px minmax(0,1fr);padding:16px 0}}
+/* no celular o mapa é aproximado, para os textos ficarem legíveis */
+@media(max-width:900px){.mapa{overflow:hidden;aspect-ratio:420/460;border-radius:18px;border:1px solid var(--line)}.como .mapa svg{width:133.4%;max-width:none;margin:-6.4% 0 0 -10.5%;border:0;border-radius:0}}
+@media(max-width:640px){.como .w{grid-template-columns:minmax(0,1fr);gap:20px}.como ol{margin-top:18px}.mapa{max-width:420px;width:100%;margin:0 auto}}
+</style>
+<section class="como" id="como-funciona"><div class="w">
+<div><h2>Como funciona o controle de presença</h2>
+<ol><li><div><h3>Leia o QR Code na academia</h3><p>O professor imprime o cartaz ou abre o código na tela. Não precisa instalar aplicativo.</p></div></li>
+<li><div><h3>Confirme no local da aula</h3><p>O celular informa a localização só naquele momento. Quem está fora do raio é recusado.</p></div></li>
+<li><div><h3>Veja a barra andar</h3><p>O treino entra na conta e a barra vai do vermelho ao verde até a próxima graduação.</p></div></li></ol></div>
+<div class="mapa"><svg viewBox="0 0 560 500" role="img" aria-label="Mapa: aluno dentro do raio da academia tem a presença confirmada; aluno fora do raio é recusado">
+<rect width="560" height="500" fill="#101012"/><g stroke="#25252a" stroke-width="26" fill="none"><path d="M-20 150L580 90M-20 430L580 380M120-20L180 540M430-20L470 540"/></g>
+<circle cx="300" cy="240" r="150" fill="#2fb36d" fill-opacity=".16" stroke="#2fb36d" stroke-width="3" stroke-dasharray="12 9"/>
+<path d="M246 210L300 171L354 210V271H246Z" fill="#f2f0ea"/><rect x="286" y="236" width="28" height="35" fill="#d62b2b"/>
+<circle cx="376" cy="302" r="14" fill="#2fb36d" stroke="#f3f1ec" stroke-width="3"/><circle cx="66" cy="450" r="14" fill="#d62b2b" stroke="#f3f1ec" stroke-width="3"/>
+<g font-family="Archivo,sans-serif" font-weight="700" fill="#f3f1ec"><text x="300" y="66" text-anchor="middle">Raio definido pelo professor</text>
+<rect x="170" y="326" width="262" height="42" rx="12" fill="#1d6f45"/><text x="301" y="354" text-anchor="middle">Presença confirmada</text>
+<rect x="94" y="429" width="276" height="42" rx="12" fill="#b52222"/><text x="232" y="457" text-anchor="middle">Recusado: fora do local</text></g></svg></div>
+</div></section>
+
+<style>
+.par{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:36px 80px;align-items:center}.par+.par{margin-top:clamp(64px,8vw,104px);grid-template-columns:minmax(0,440px) minmax(0,1fr)}
+.par ul{list-style:none;margin:22px 0 0;padding:0}.par li{padding:12px 0;border-bottom:1px solid var(--line);color:var(--mute)}.par li b{display:block;color:var(--ink)}
+.rel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:11px 0}.rel span{font-weight:700;font-size:15px}
+.rel i{grid-column:1/-1;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--c) var(--p),var(--line) var(--p))}
+.num{display:flex;gap:10px;margin:4px 0 10px}.num div{flex:1;border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center;font-size:14px;color:var(--mute)}.num b{display:block;font-size:28px;line-height:1.2;color:var(--ink)}
+.dad{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px;margin:16px 0}.dad span{display:block;font-size:14px;color:var(--mute)}.dad b{font-size:18px}
+.cap{font-size:14px;margin:12px 0 0}
+@media(max-width:900px){.par,.par+.par{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}}
+@media(max-width:640px){.par,.par+.par{grid-template-columns:minmax(0,1fr);gap:24px}.par+.par{margin-top:52px}.par+.par .txt{order:-1}.par ul{margin-top:12px}.par li:last-child{border-bottom:0}.rel{padding:9px 0}}
+</style>
+<section id="recursos"><div class="w">
+<div class="par"><div class="txt"><h2>O professor larga a lista de papel</h2><ul>
+<li><b>Chamada pronta</b>Quem está na aula aparece na tela, com o horário.</li>
+<li><b>Presença manual</b>Marca o aluno que esqueceu ou não tem celular.</li>
+<li><b>Um celular por aluno</b>Evita que um marque pelo outro. Trocou de aparelho? Você libera.</li>
+<li><b>Histórico de graduações</b>Graus e faixas registrados com data.</li></ul></div>
+<div><div class="card"><h3>Relatório de novembro</h3><div class="num"><div><b>16</b>dias de aula</div><div><b>42</b>presenças</div></div>
+<div class="rel"><b>Camila Souza</b><span>14 treinos, 88%</span><i style="--p:88%;--c:var(--ok)"></i></div><div class="rel"><b>Bruno Alves</b><span>12 treinos, 75%</span><i style="--p:75%;--c:var(--ok)"></i></div><div class="rel"><b>Rafael Lima</b><span>9 treinos, 56%</span><i style="--p:56%;--c:var(--xp)"></i></div><div class="rel"><b>Pedro Nunes</b><span>7 treinos, 44%</span><i style="--p:44%;--c:var(--xp)"></i></div></div><p class="cap">Exemplo de relatório mensal, com nomes fictícios.</p></div></div>
+<div class="par"><div><div class="card"><p class="rot">Ficha do atleta</p><div class="grad" style="margin-bottom:12px">Roxa 2º grau</div><div class="faixa-g" style="--cor:#6a2c9e" role="img" aria-label="Faixa roxa com 2 graus"><div class="pont"><i></i><i></i></div></div>
+<div class="dad"><div><span>Categoria de idade</span><b>Master 1</b></div><div><span>Categoria de peso</span><b>Médio</b></div><div><span>Ranking do mês</span><b>3º lugar</b></div><div><span>Ranking geral</span><b>5º lugar</b></div></div><div class="xp" role="img" aria-label="Barra em 68%"><i style="width:32%"></i></div></div><p class="cap">Exemplo de ficha.</p></div>
+<div class="txt"><h2>O aluno acompanha a própria evolução</h2><ul>
+<li><b>Barra de progresso</b>Do vermelho ao verde, até o próximo grau ou faixa.</li>
+<li><b>Ranking de presença</b>Do mês e geral, com todas as faixas juntas.</li>
+<li><b>Categorias de competição</b>Idade e peso, no padrão da IBJJF.</li>
+<li><b>Direto no navegador</b>Funciona pelo link, no celular que ele já usa.</li></ul></div></div>
+</div></section>
+
+<style>
+.tab{background:#17171a;border-block:1px solid var(--line)}.tab .intro{margin:16px 0 22px}
+.tab .l{display:grid;grid-template-columns:180px minmax(0,1fr) 200px;gap:8px 20px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.tab .l .faixa-g{width:var(--t);height:30px}.tab .l .pont{width:46px;right:16px;padding:0}.tab .l span{text-align:right;color:var(--mute)}.tab .obs{margin:22px 0 0}.tab .obs strong{color:var(--xp)}
+@media(max-width:720px){.tab .l{grid-template-columns:auto minmax(0,1fr);gap:8px 10px}.tab .l .faixa-g{grid-column:1/-1;grid-row:2}.tab .l strong,.tab .l span{font-size:clamp(14px,4.1vw,17px);white-space:nowrap}}
+</style>
+<section class="tab" id="graduacao"><div class="w"><h2>Quanto tempo entre as faixas</h2>
+<p class="intro">A barra só completa quando o aluno cumpre o tempo mínimo e o número de treinos. A tabela foi pensada para quem treina de 2 a 3 vezes por semana.</p>
+<div class="l"><strong>Branca para azul</strong><div class="faixa-g" style="--t:41.7%;--cor:#f2f0ea"><div class="pont"></div></div><span>10 meses, 96 treinos</span></div>
+<div class="l"><strong>Azul para roxa</strong><div class="faixa-g" style="--t:100%;--cor:#1f56b8"><div class="pont"></div></div><span>24 meses, 192 treinos</span></div>
+<div class="l"><strong>Roxa para marrom</strong><div class="faixa-g" style="--t:75%;--cor:#6a2c9e"><div class="pont"></div></div><span>18 meses, 144 treinos</span></div>
+<div class="l"><strong>Marrom para preta</strong><div class="faixa-g" style="--t:50%;--cor:#6b3f1f"><div class="pont"></div></div><span>12 meses, 96 treinos</span></div>
+<p class="obs"><strong>Completar a barra não garante a graduação.</strong> Quem decide é o professor, que também avalia técnica, comportamento e maturidade.</p>
+</div></section>
+
+<style>
+.duv .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:28px 72px;align-items:start}
+.duv details{border-bottom:1px solid var(--line)}.duv summary{cursor:pointer;font-weight:700;font-size:19px;padding:16px 0;display:flex;justify-content:space-between;align-items:center;gap:16px;line-height:1.35;list-style:none}
+.duv summary::-webkit-details-marker{display:none}.duv summary::after{content:"+";flex:none;width:24px;text-align:center;font-size:28px;line-height:1;font-weight:500;color:var(--mute)}.duv [open]>summary::after{content:"−"}
+.cont{background:#b52222}.cont .w{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px 72px;align-items:center}
+.cont p{margin-top:14px;font-size:18px;color:#fff}.cont dl{margin:0;background:var(--bg);border-radius:18px;padding:8px 22px}
+.cont dl div{padding:14px 0}.cont dl div+div{border-top:1px solid var(--line)}.cont dt{color:var(--mute);font-size:16px}.cont dd{margin:0;font-weight:700;font-size:20px}
+@media(max-width:820px){.duv .w{grid-template-columns:minmax(0,1fr);gap:14px}.cont .w{gap:24px 32px}.duv summary{font-size:18px}}
+@media(max-width:640px){.cont .w{grid-template-columns:minmax(0,1fr)}}
+</style>
+<style>
+/* letra ampliada no aparelho: o que ficava lado a lado passa para baixo */
+@media(max-width:900px){.letra-g .hero .w,.letra-g .como .w,.letra-g .par,.letra-g .par+.par,.letra-g .cont .w{grid-template-columns:minmax(0,1fr)}.letra-g .hero .cx{max-width:480px;width:100%;margin:0 auto}.letra-g .par+.par .txt{order:-1}.letra-g .mapa{width:100%;max-width:420px;margin:0 auto}
+.letra-g .tab .l{grid-template-columns:minmax(0,1fr);gap:4px}.letra-g .tab .l .faixa-g{grid-row:auto;margin-block:4px}.letra-g .tab .l span{text-align:left}.letra-g .tab .l strong,.letra-g .tab .l span{white-space:normal}
+.letra-g .rel{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.letra-g .dad{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="duv" id="duvidas"><div class="w"><h2>Dúvidas de quem dá aula</h2><div>
+<details open><summary>O aluno consegue marcar presença de casa?</summary><p>O sistema compara a localização do celular com a da academia e recusa quem está fora do raio. Cada código também fica ligado a um único celular.</p></details>
+<details><summary>O sistema acompanha a localização do aluno?</summary><p>Não. Ele consulta a localização só na hora de registrar a presença e guarda apenas a distância até a academia e a precisão do GPS.</p></details>
+<details><summary>Precisa instalar alguma coisa?</summary><p>Não. O Graduômetro abre no navegador do celular.</p></details>
+<details><summary>E o aluno que não tem celular?</summary><p>O professor marca a presença dele pela própria tela. O treino conta do mesmo jeito.</p></details>
+<details><summary>Barra completa quer dizer faixa nova?</summary><p>Não. Ela mostra que o tempo e os treinos foram cumpridos. A graduação continua sendo decisão do professor.</p></details>
+</div></div></section>
+
+<section class="cont" id="contato"><div class="w"><div><h2>Leve o Graduômetro para a sua academia</h2><p>O sistema foi criado por um faixa preta, professor de <span class="nq">jiu-jitsu</span>, para usar com os próprios alunos. Esta é uma página de exemplo: o contato entra aqui na versão final.</p></div>
+<dl><div><dt>WhatsApp</dt><dd>Em breve</dd></div><div><dt>E-mail</dt><dd>Em breve</dd></div></dl></div></section>
+</main>
+<footer><div class="w">
+<div><strong>Graduômetro</strong><p>Controle de presença e progresso de graduação para turmas de jiu-jitsu.</p></div>
+<ul><li><a href="#como-funciona">Como funciona</a></li><li><a href="#contato">Contato</a></li><li><a href="login.html">Entrar</a></li></ul>
+<small>© 2026 Graduômetro. Todos os direitos reservados. O Graduômetro não tem vínculo com a IBJJF.</small>
+</div></footer>
+<script src="assets/vendas.js" defer></script>
+<script src="assets/marca.js" defer></script>
+</body>
+</html>
