@@ -12,17 +12,8 @@ function medir() {
   raiz.style.setProperty('--z', Math.max(1, z).toFixed(3));
   raiz.classList.toggle('letra-g', z > 1.12);
 }
-// Garantia: se o nome ainda encostar no botão Entrar, diminui só o nome
-function encaixar() {
-  const nome = document.querySelector('.marca span'), bt = document.querySelector('.topo .bt');
-  if (!nome || !bt) return;
-  raiz.style.setProperty('--nome', 1);
-  const r = nome.getBoundingClientRect(), livre = bt.getBoundingClientRect().left - 8 - r.left;
-  if (r.width > livre) raiz.style.setProperty('--nome', Math.max(.4, livre / r.width).toFixed(3));
-}
-const tudo = () => { medir(); encaixar(); };
 medir();
-addEventListener('DOMContentLoaded', () => { tudo(); document.fonts?.ready.then(tudo); });
-addEventListener('load', tudo);
-addEventListener('resize', tudo);
+addEventListener('DOMContentLoaded', medir);
+addEventListener('load', medir);
+addEventListener('resize', medir);
 }
